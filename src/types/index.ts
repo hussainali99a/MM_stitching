@@ -1,5 +1,4 @@
 export type OrderStatus = 'Pending' | 'In Progress' | 'Ready' | 'Delivered' | 'Cancelled'
-export type CuttingStatus = 'Pending' | 'Completed'
 export type Fitting = 'Slim Fit' | 'Medium Fit' | 'Loose Fit'
 export type MeasurementMode = 'Normal' | 'Sample'
 export type MeasurementUnit = 'Inches' | 'Centimeters'
@@ -20,6 +19,8 @@ export interface MeasurementField {
 
 export interface MeasurementVersion {
   id: string
+  customerId: string
+  garmentTypeId: string
   garmentName: string
   mode: MeasurementMode
   unit: MeasurementUnit
@@ -39,7 +40,7 @@ export interface OrderGarment {
   fitting: Fitting
   instructions: string
   buttonOption?: 'Normal Button' | 'Fancy Button' | 'Clip Button'
-  cuttingStatus: CuttingStatus
+  cuttingStatus: 'Pending' | 'Completed'
   measurementVersionId: string
 }
 
@@ -56,7 +57,6 @@ export interface Order {
   customerId: string
   bookingDate: string
   deliveryDate: string
-  cuttingDate: string
   status: OrderStatus
   garments: OrderGarment[]
   payment: Payment
@@ -69,25 +69,10 @@ export interface GarmentType {
   charge: number
 }
 
-export interface CuttingTask {
-  id: string
-  orderId: string
-  garmentId: string
-  customerId: string
-  customerName: string
-  mobile: string
-  slipNumber: string
-  garmentName: string
-  deliveryDate: string
-  cuttingDate: string
-  status: CuttingStatus
-}
-
 export interface ShopSettings {
   shopName: string
   contact: string
   address: string
   defaultDeliveryDays: number
-  defaultCuttingDays: number
   measurementUnit: MeasurementUnit
 }

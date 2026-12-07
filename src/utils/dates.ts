@@ -15,6 +15,10 @@ export function addDays(date: string, days: number): string {
   return result.toISOString().slice(0, 10)
 }
 
+export function cuttingDateForDelivery(deliveryDate: string): string {
+  return deliveryDate ? addDays(deliveryDate, -3) : ''
+}
+
 export function formatDate(date: string): string {
   if (!date) return '—'
   const [year, month, day] = date.split('-').map(Number)

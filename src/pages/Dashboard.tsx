@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
-import { Plus, Users, ClipboardList, Clock3, AlertTriangle, Scissors, CheckCircle2, IndianRupee, CalendarDays } from 'lucide-react'
+import { Plus, Users, ClipboardList, Clock3, AlertTriangle, CheckCircle2, IndianRupee, CalendarDays, Scissors } from 'lucide-react'
 import { useApp } from '../context/AppContext'
-import { addDays, formatDate, kolkataToday } from '../utils/dates'
+import { addDays, cuttingDateForDelivery, formatDate, kolkataToday } from '../utils/dates'
 
 export default function Dashboard() {
   const { customers, orders } = useApp()
@@ -11,19 +11,22 @@ export default function Dashboard() {
   const pending = orders.filter((order) => order.status === 'Pending')
   const todayDeliveries = orders.filter((order) => order.deliveryDate === today && order.status !== 'Cancelled')
   const overdueDeliveries = orders.filter((order) => order.deliveryDate < today && !['Delivered', 'Cancelled'].includes(order.status))
-  const allTasks = orders.flatMap((order) => order.garments.map((garment) => ({ order, garment })))
-  const todayCutting = allTasks.filter(({ order, garment }) => order.cuttingDate === today && garment.cuttingStatus === 'Pending')
-  const overdueCutting = allTasks.filter(({ order, garment }) => order.cuttingDate < today && garment.cuttingStatus === 'Pending' && order.status !== 'Cancelled')
   const ready = orders.filter((order) => order.status === 'Ready')
+  const inProgress = orders.filter((order) => order.status === 'In Progress')
+  const cuttingTasks = orders.flatMap((order) => order.status === 'Cancelled' ? [] : order.garments.map((garment) => ({ order, garment, date: cuttingDateForDelivery(order.deliveryDate) })))
+  const pendingCutting = cuttingTasks.filter((task) => task.garment.cuttingStatus === 'Pending')
+  const overdueCutting = pendingCutting.filter((task) => task.date < today).sort((a, b) => a.date.localeCompare(b.date))
+  const todayCutting = pendingCutting.filter((task) => task.date === today)
   const outstanding = orders.reduce((sum, order) => sum + (order.status !== 'Cancelled' ? order.payment.balance : 0), 0)
 
   const cards = [
     { label: 'Total Customers', value: customers.length, icon: Users, tone: 'blue' },
     { label: 'Active Orders', value: active.length, icon: ClipboardList, tone: 'gold' },
+    { label: 'Total Orders', value: orders.length, icon: ClipboardList, tone: 'blue' },
     { label: 'Pending Orders', value: pending.length, icon: Clock3, tone: 'amber' },
+    { label: 'In Progress', value: inProgress.length, icon: Scissors, tone: 'blue' },
     { label: "Today's Deliveries", value: todayDeliveries.length, icon: CalendarDays, tone: 'blue' },
     { label: 'Overdue Deliveries', value: overdueDeliveries.length, icon: AlertTriangle, tone: 'red' },
-    { label: "Today's Cutting", value: todayCutting.length, icon: Scissors, tone: 'blue' },
     { label: 'Overdue Cutting', value: overdueCutting.length, icon: AlertTriangle, tone: 'red' },
     { label: 'Ready Orders', value: ready.length, icon: CheckCircle2, tone: 'green' },
     { label: 'Outstanding', value: `₹${outstanding.toLocaleString('en-IN')}`, icon: IndianRupee, tone: 'gold' },
@@ -51,18 +54,17 @@ export default function Dashboard() {
       </section>
 
       <div className="dashboard-grid">
+        <section className="panel cutting-priority-panel">
+          <div className="panel-header"><div><span className="eyebrow">Workshop priority</span><h3>Cutting Tasks</h3></div><button className="text-button" onClick={() => navigate('/cutting')}>Open schedule</button></div>
+          {[...overdueCutting.slice(0, 3), ...todayCutting.slice(0, Math.max(0, 3 - overdueCutting.length))].length ? [...overdueCutting.slice(0, 3), ...todayCutting.slice(0, Math.max(0, 3 - overdueCutting.length))].map(({ order, garment, date }) => (
+            <div className="list-row" key={`${order.id}-${garment.id}`}><div className={`cut-icon ${date < today ? 'overdue' : 'due-today'}`}><Scissors size={17} /></div><div className="list-main"><strong>{customerName(order.customerId)} · {garment.name}</strong><span>{order.slipNumber} · delivery {formatDate(order.deliveryDate)}</span></div><span className={`status ${date < today ? 'red' : 'amber'}`}>{date < today ? `Overdue · ${formatDate(date)}` : 'Due today'}</span></div>
+          )) : <div className="empty-inline">No pending cutting tasks today. <span>{pendingCutting.length} upcoming</span></div>}
+        </section>
         <section className="panel">
           <div className="panel-header"><div><span className="eyebrow">Today</span><h3>Delivery List</h3></div><button className="text-button" onClick={() => navigate('/orders')}>View all</button></div>
           {todayDeliveries.length ? todayDeliveries.map((order) => (
             <div className="list-row" key={order.id}><div className="initial-avatar">{customerName(order.customerId).charAt(0)}</div><div className="list-main"><strong>{customerName(order.customerId)}</strong><span>{order.slipNumber} · {order.garments.map((g) => g.name).join(', ')}</span></div><span className="status amber">{order.status}</span></div>
           )) : <div className="empty-inline">No deliveries scheduled today.</div>}
-        </section>
-
-        <section className="panel">
-          <div className="panel-header"><div><span className="eyebrow">Priority</span><h3>Overdue Cutting</h3></div><button className="text-button" onClick={() => navigate('/cutting')}>Open schedule</button></div>
-          {overdueCutting.length ? overdueCutting.slice(0, 4).map(({ order, garment }) => (
-            <div className="list-row" key={garment.id}><div className="cut-icon"><Scissors size={16} /></div><div className="list-main"><strong>{garment.name}</strong><span>{customerName(order.customerId)} · {formatDate(order.cuttingDate)}</span></div><span className="status red">Overdue</span></div>
-          )) : <div className="empty-inline">No overdue cutting tasks.</div>}
         </section>
 
         <section className="panel wide">
