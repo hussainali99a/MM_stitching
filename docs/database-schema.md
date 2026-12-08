@@ -2,15 +2,15 @@
 
 ## Migration policy
 
-Use ordered files under `supabase/migrations/` as the source of truth. Suggested initial
-sequence:
+Use ordered Alembic migrations under `backend/alembic/versions/` as the source of truth.
+Suggested initial sequence:
 
 1. Extensions and shared types/functions
 2. Core entities and foreign keys
 3. Garment seed data
 4. Transactional booking and cutting functions
 5. RLS and least-privilege grants
-6. Edge Function support and auth tables
+6. Backend authentication and session tables
 7. Test fixtures and automated database tests
 
 No migration should create duplicate names or replace frontend-only state without

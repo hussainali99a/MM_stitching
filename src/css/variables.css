@@ -1,0 +1,15 @@
+:root {
+  --navy: #172438;
+  --navy-soft: #26384f;
+  --gold: #a57d3d;
+  --gold-soft: #f2ead9;
+  --ivory: #f7f5ef;
+  --surface: #ffffff;
+  --border: #e3dfd3;
+  --text: #263244;
+  --muted: #778294;
+  --danger: #b84d48;
+  --success: #397852;
+  --warning: #a2691c;
+  --shadow: 0 10px 30px rgba(23, 36, 56, 0.08);
+}

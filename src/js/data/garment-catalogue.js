@@ -1,0 +1,16 @@
+export const garmentCatalogue = [
+  { id: 'kurta', name: 'Kurta', charge: 650, fields: ['Length', 'Chest', 'Stomach', 'Daman', 'Shoulder', 'Sleeve Length', 'Sleeve Monde', 'Cuff', 'Neck'], buttons: ['Normal Button', 'Fancy Button'] },
+  { id: 'saya', name: 'Saya', charge: 600, fields: ['Length', 'Chest', 'Shoulder', 'Sleeves', 'Neck', 'Hip'] },
+  { id: 'trouser', name: 'Trouser', charge: 600, fields: ['Length', 'Waist', 'Hip', 'Thigh', 'Knee', 'Bottom'] },
+  { id: 'pant', name: 'Pant', charge: 600, fields: ['Length', 'Waist', 'Hip', 'Thigh', 'Knee', 'Bottom'] },
+  { id: 'shirt', name: 'Shirt', charge: 650, fields: ['Length', 'Chest', 'Stomach', 'Shoulder', 'Sleeves', 'Neck', 'Cuff'] },
+  { id: 'safari', name: 'Safari Suit', charge: 1500, fields: ['Length', 'Chest', 'Stomach', 'Shoulder', 'Sleeves', 'Neck', 'Hip'] },
+  { id: 'pathani', name: 'Pathani Suit', charge: 1400, fields: ['Length', 'Chest', 'Stomach', 'Shoulder', 'Sleeves', 'Neck', 'Hip', 'Bottom'], buttons: ['Normal Button', 'Clip Button'] },
+  { id: 'sherwani', name: 'Sherwani', charge: 2200, fields: ['Length', 'Chest', 'Stomach', 'Shoulder', 'Sleeves', 'Neck', 'Hip'] },
+  { id: 'coatpant', name: 'Coat Pant', charge: 2800, fields: ['Coat Length', 'Chest', 'Shoulder', 'Sleeves', 'Waist', 'Trouser Length', 'Hip'] },
+  { id: '2piece', name: '2 Piece Suit', charge: 2600, fields: ['Coat Length', 'Chest', 'Shoulder', 'Sleeves', 'Waist', 'Trouser Length', 'Hip'] },
+  { id: '3piece', name: '3 Piece Suit', charge: 3300, fields: ['Coat Length', 'Chest', 'Shoulder', 'Sleeves', 'Waist', 'Trouser Length', 'Hip', 'Vest Length'] },
+  { id: 'perhan', name: 'Perhan', charge: 900, fields: ['Length', 'Chest', 'Shoulder', 'Sleeves', 'Hip'] },
+  { id: 'nehru', name: 'Nehru Jacket', charge: 1200, fields: ['Length', 'Chest', 'Stomach', 'Shoulder', 'Neck', 'Hip'] },
+  { id: 'other', name: 'Other Garments', charge: 500, fields: ['Length', 'Chest', 'Shoulder', 'Sleeves', 'Neck', 'Hip'] },
+]

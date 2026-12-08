@@ -11,7 +11,7 @@ an authorized admin session.
 - [x] RLS enabled on every business table.
 - [x] Broad direct grants revoked from `anon` and `authenticated`.
 - [x] No permissive RLS policy created in the foundation migration.
-- [ ] Privileged Edge Function role separated and least-privilege grants reviewed.
+- [ ] Privileged FastAPI route dependencies and database roles reviewed.
 - [x] Login, logout, and customer create/update operations have audit writes.
 - [ ] Database tests prove anonymous access is denied.
 
@@ -27,14 +27,14 @@ an authorized admin session.
 - [x] Eight-hour session expiry and logout revocation are implemented.
 - [x] Per-IP failed-login throttling and generic invalid-credential responses are implemented.
 - [x] Exact-origin and session-derived CSRF checks protect state-changing requests.
-- [x] Admin sessions are checked before every protected operation in the Edge Function.
+- [ ] Admin sessions are checked before every protected operation in FastAPI.
 - [x] Temporary bootstrap secret removed after provisioning.
-- [ ] Deployed Edge Function behavior and abuse/race scenarios verified.
+- [ ] Deployed FastAPI behavior and abuse/race scenarios verified.
 
 ## Secrets and browser safety
 
 - [x] Publishable frontend environment variables are documented.
-- [ ] Hosted function deployment verified to use only the platform Edge Function service-role secret.
+- [ ] Database credentials are available only to the backend deployment.
 - [ ] No database password or service key stored in Vite or React source.
 - [ ] No permanent authentication token stored in localStorage.
 
