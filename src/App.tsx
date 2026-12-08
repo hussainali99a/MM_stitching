@@ -12,6 +12,7 @@ const CustomerProfile = lazy(() => import('./pages/CustomerProfile'))
 const Orders = lazy(() => import('./pages/Orders'))
 const CuttingSchedule = lazy(() => import('./pages/CuttingSchedule'))
 const Measurements = lazy(() => import('./pages/Measurements'))
+const Reports = lazy(() => import('./pages/Reports'))
 const Settings = lazy(() => import('./pages/Settings'))
 const CompleteAdminInvite = lazy(() => import('./pages/CompleteAdminInvite'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
@@ -43,6 +44,7 @@ export default function App() {
             <Route path="/orders" element={<Orders />} />
             <Route path="/cutting" element={<CuttingSchedule />} />
             <Route path="/measurements" element={<Measurements />} />
+            <Route path="/reports" element={<Reports />} />
             <Route path="/settings" element={<Settings />} />
             </Route>
           </Route>

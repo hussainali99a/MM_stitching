@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Customer, MeasurementVersion, Order, OrderGarment, ShopSettings } from '../types'
+
 import { useAuth } from './authContext'
 import { AppContext, defaultSettings } from './appContext'
 import {
@@ -41,13 +42,15 @@ async function loadForUser(userId: string): Promise<LoadedBusinessData | null> {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
+  const userId = user?.id ?? null
+  const scope = userId
   const [businessData, setBusinessData] = useState<LoadedBusinessData | null>(null)
   const [dataUserId, setDataUserId] = useState<string | null>(null)
   const [settings, setSettings] = useState<ShopSettings>(defaultSettings)
   const [errorState, setErrorState] = useState<{ userId: string; message: string } | null>(null)
   const requestId = useRef(0)
-  const activeData = user && dataUserId === user.id ? businessData : null
-  const loading = Boolean(user && dataUserId !== user.id)
+  const activeData = user && dataUserId === scope ? businessData : null
+  const loading = Boolean(user && dataUserId !== scope)
   const error = user && errorState?.userId === user.id ? errorState.message : null
   const customers = activeData?.customers ?? emptyCustomers
   const orders = activeData?.orders ?? emptyOrders
@@ -56,32 +59,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const shopRole: ShopRole | null = activeData?.role ?? null
 
   const reload = useCallback((): Promise<void> => {
-    if (!user) return Promise.resolve()
+    if (!userId) return Promise.resolve()
     const currentRequest = ++requestId.current
-    return loadForUser(user.id).then((data) => {
+    return loadForUser(userId).then((data) => {
       if (currentRequest !== requestId.current) return
       if (!data) {
         setBusinessData(null)
         setSettings(defaultSettings)
-        setDataUserId(user.id)
+        setDataUserId(scope)
         setErrorState(null)
         return
       }
       setBusinessData(data)
       setSettings(data.settings)
-      setDataUserId(user.id)
+      setDataUserId(scope)
       setErrorState(null)
     }).catch((loadError: unknown) => {
       if (currentRequest !== requestId.current) return
       setBusinessData(null)
       setSettings(defaultSettings)
-      setDataUserId(user.id)
+      setDataUserId(scope)
       setErrorState({
-        userId: user.id,
+        userId,
         message: loadError instanceof Error ? loadError.message : 'Unable to load shop data.',
       })
     })
-  }, [user])
+  }, [userId, scope])
 
   useEffect(() => {
     void reload()

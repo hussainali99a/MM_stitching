@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, UserPlus, Users, ClipboardList, CalendarDays, Ruler, Settings, LogOut, Menu, X, Scissors, ChevronLeft } from 'lucide-react'
+import { LayoutDashboard, UserPlus, Users, ClipboardList, CalendarDays, Ruler, Settings, LogOut, Menu, X, Scissors, ChevronLeft, ChartNoAxesCombined } from 'lucide-react'
 import { useAuth } from '../../context/authContext'
 import { useApp } from '../../context/appContext'
 
@@ -11,6 +11,7 @@ const navItems = [
   { to: '/orders', label: 'Orders', icon: ClipboardList },
   { to: '/cutting', label: 'Daily Cutting', icon: CalendarDays },
   { to: '/measurements', label: 'Measurements', icon: Ruler },
+  { to: '/reports', label: 'Reports', icon: ChartNoAxesCombined },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
@@ -21,6 +22,7 @@ const titles: Record<string, string> = {
   '/orders': 'Orders',
   '/cutting': 'Daily Cutting Schedule',
   '/measurements': 'Measurements',
+  '/reports': 'Reports',
   '/settings': 'Settings',
 }
 
@@ -60,7 +62,7 @@ export default function AppLayout() {
           <button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={20} /></button>
         </div>
         <nav className="side-nav" aria-label="Primary navigation">
-          {navItems.filter(({ to }) => shopRole === 'owner' || to !== '/settings').map(({ to, label, icon: Icon }) => (
+          {navItems.filter(({ to }) => shopRole === 'owner' || !['/settings', '/reports'].includes(to)).map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} onClick={() => setMobileOpen(false)}>
               <Icon size={20} /><span>{label}</span>
             </NavLink>

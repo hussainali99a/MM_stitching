@@ -1,0 +1,29 @@
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .modal-backdrop {
+    position: static !important;
+    background: none !important;
+  }
+
+  .receipt-print,
+  .receipt-print * {
+    visibility: visible !important;
+  }
+
+  .receipt-print {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .receipt-actions {
+    display: none !important;
+  }
+}

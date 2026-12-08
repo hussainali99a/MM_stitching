@@ -1,0 +1,586 @@
+import { getSupabaseClient } from '../lib/supabase'
+import type {
+  CuttingStatus,
+  Customer,
+  MeasurementField,
+  MeasurementVersion,
+  Order,
+  OrderGarment,
+  PaymentRecord,
+  ShopSettings,
+} from '../types'
+import type { Json } from '../types/database'
+
+export type ShopRole = 'owner' | 'staff'
+
+interface MembershipRow {
+  shop_id: string
+  role: ShopRole
+}
+
+export interface MeasurementCustomerInput {
+  customerId: string
+  firstName: string
+  surname: string
+  mobile: string
+  address?: string
+}
+
+export interface CustomerUpdate {
+  firstName: string
+  surname: string
+  mobile: string
+  address: string
+}
+
+export interface BookingInput extends MeasurementCustomerInput {
+  bookingDate: string
+  deliveryDate: string
+  trialDate: string | null
+  urgent: boolean
+  garments: OrderGarment[]
+  discount: number
+  advance: number
+  idempotencyKey: string
+}
+
+export interface BusinessData {
+  customers: Customer[]
+  orders: Order[]
+  measurementVersions: MeasurementVersion[]
+  settings: ShopSettings
+  shopName: string
+  role: ShopRole
+}
+
+function throwOnError(error: { message: string; code?: string; hint?: string } | null) {
+  if (!error) return
+
+  console.error('[Supabase] Business operation failed', {
+    code: error.code,
+    message: error.message,
+    hint: error.hint,
+  })
+
+  const message = error.message.toLowerCase()
+  const missingSchema = /does not exist|schema cache/i.test(message)
+  if (missingSchema) {
+    throw new Error('The database is missing a required update. Please contact the shop administrator.')
+  }
+  if (error.code === '42702' || /ambiguous column|column reference .* ambiguous/i.test(message)) {
+    throw new Error('This request was not saved because the database needs an update. Please retry after the administrator applies it.')
+  }
+  if (error.code === '23505') {
+    throw new Error('A customer or booking with these details already exists. Check the existing records before retrying.')
+  }
+  if (error.code === '23503') {
+    throw new Error('A selected customer or related record is no longer available. Refresh the page and try again.')
+  }
+  if (error.code === '42501') {
+    throw new Error('You do not have permission to perform this operation. Sign in again or contact the shop administrator.')
+  }
+  throw new Error('The request could not be completed. Please try again; if the problem continues, contact the shop administrator.')
+}
+
+function enumValue<const T extends readonly string[]>(value: string, values: T, label: string): T[number] {
+  if (!values.includes(value)) throw new Error(`Unexpected ${label} value returned by the database: ${value}`)
+  return value
+}
+
+function parseMeasurementFields(value: Json | null | undefined): MeasurementField[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((field): MeasurementField[] => {
+    if (typeof field !== 'object' || field === null || Array.isArray(field)) return []
+    const key = field.key
+    const label = field.label
+    const fieldValue = field.value
+    if (typeof key !== 'string' || typeof label !== 'string') return []
+    return [{
+      key,
+      label,
+      value: typeof fieldValue === 'number' ? fieldValue : '',
+    }]
+  })
+}
+
+function serializeMeasurementFields(fields: MeasurementField[]): Json {
+  const json: Json[] = []
+  for (const field of fields) {
+    json.push({
+      key: field.key,
+      label: field.label,
+      value: field.value === '' ? null : field.value,
+    })
+  }
+  return json
+}
+
+function objectValue(value: Json | null | undefined): Record<string, Json | undefined> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {}
+  return value
+}
+
+export async function getActiveMembership(userId: string): Promise<MembershipRow | null> {
+  const { data, error } = await getSupabaseClient()
+    .from('shop_memberships')
+    .select('shop_id, role, created_at')
+    .eq('user_id', userId)
+    .eq('is_active', true)
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle()
+  throwOnError(error)
+  if (!data) return null
+  return {
+    shop_id: data.shop_id,
+    role: enumValue(data.role, ['owner', 'staff'] as const, 'shop role'),
+  }
+}
+
+export async function acceptAdminInvitation(): Promise<string | null> {
+  const { data, error } = await getSupabaseClient().rpc('accept_admin_invitation')
+  throwOnError(error)
+  return data
+}
+
+export async function inviteMember(email: string, role: ShopRole): Promise<void> {
+  const { error } = await getSupabaseClient().functions.invoke('invite-admin', {
+    body: { email, role },
+  })
+  throwOnError(error)
+}
+
+export async function bootstrapInitialAdmin(): Promise<string | null> {
+  const { data, error } = await getSupabaseClient().rpc('bootstrap_initial_admin')
+  throwOnError(error)
+  return data
+}
+
+
+const DATABASE_PAGE_SIZE = 1000
+
+async function fetchAllRows<T>(
+  query: (from: number, to: number) => PromiseLike<{
+    data: T[] | null
+    error: { message: string; code?: string; hint?: string } | null
+  }>,
+): Promise<{ data: T[]; error: null }> {
+  const rows: T[] = []
+  let offset = 0
+
+  while (true) {
+    const result = await query(
+      offset,
+      offset + DATABASE_PAGE_SIZE - 1,
+    )
+
+    throwOnError(result.error)
+
+    const page = result.data ?? []
+    if (page.length === 0) break
+
+    rows.push(...page)
+    offset += page.length
+  }
+
+  return { data: rows, error: null }
+}
+
+export async function loadShopMetadata(shopId: string, role: ShopRole): Promise<BusinessData> {
+  const supabase = getSupabaseClient()
+  const [shop, settings] = await Promise.all([
+    supabase.from('shops').select('name, contact, address').eq('id', shopId).single(),
+    supabase.from('shop_settings').select('default_delivery_days, default_cutting_days, measurement_unit').eq('shop_id', shopId).single(),
+  ])
+  throwOnError(shop.error)
+  throwOnError(settings.error)
+  if (!shop.data || !settings.data) throw new Error('Shop details or settings are missing.')
+  return { customers: [], orders: [], measurementVersions: [], role, shopName: shop.data.name,
+    settings: { shopName: shop.data.name, contact: shop.data.contact ?? '', address: shop.data.address ?? '',
+      defaultDeliveryDays: settings.data.default_delivery_days, defaultCuttingDays: settings.data.default_cutting_days,
+      measurementUnit: enumValue(settings.data.measurement_unit, ['Inches', 'Centimeters'] as const, 'measurement unit') } }
+}
+
+export async function loadBusinessData(shopId: string, role: ShopRole): Promise<BusinessData> {
+  const supabase = getSupabaseClient()
+  const [
+    customersResult,
+    bookingsResult,
+    itemsResult,
+    snapshotsResult,
+    customizationsResult,
+    invoicesResult,
+    paymentsResult,
+    versionsResult,
+    profilesResult,
+    valuesResult,
+    shopResult,
+    settingsResult,
+  ] = await Promise.all([
+    fetchAllRows((from, to) => supabase.from('customers')
+      .select('id, serial_number, first_name, surname, mobile, address')
+      .eq('shop_id', shopId)
+      .order('surname')
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('bookings')
+      .select('id, slip_number, customer_id, booking_date, delivery_date, trial_date, cutting_date, status, total_amount')
+      .eq('shop_id', shopId)
+      .order('booking_date', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('booking_items')
+      .select('id, booking_id, garment_type_id, garment_name, quantity, unit_price, measurement_mode, measurement_unit, fitting, instructions, button_option, cutting_status')
+      .eq('shop_id', shopId)
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('booking_measurement_snapshots')
+      .select('booking_item_id, measurement_version_id, snapshot')
+      .eq('shop_id', shopId)
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('garment_customizations')
+      .select('booking_item_id, details')
+      .eq('shop_id', shopId)
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('invoices')
+      .select('id, booking_id, bill_book_number, discount_amount, total_amount, paid_amount, balance_amount')
+      .eq('shop_id', shopId)
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('payments')
+      .select('id, invoice_id, amount, payment_method, reference, received_at')
+      .eq('shop_id', shopId)
+      .order('received_at')
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('measurement_versions')
+      .select('id, measurement_profile_id, version_number, garment_name, measurement_mode, measurement_unit, created_at')
+      .eq('shop_id', shopId)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('measurement_profiles')
+      .select('id, customer_id, garment_category_id')
+      .eq('shop_id', shopId)
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('measurement_values')
+      .select('measurement_version_id, field_key, field_label, value')
+      .eq('shop_id', shopId)
+      .order('id', { ascending: true })
+      .range(from, to)),
+    supabase.from('shops')
+      .select('name, contact, address')
+      .eq('id', shopId)
+      .single(),
+    supabase.from('shop_settings')
+      .select('default_delivery_days, default_cutting_days, measurement_unit')
+      .eq('shop_id', shopId)
+      .single(),
+  ])
+
+  for (const result of [
+    customersResult, bookingsResult, itemsResult, snapshotsResult, customizationsResult,
+    invoicesResult, paymentsResult, versionsResult, profilesResult, valuesResult,
+    shopResult, settingsResult,
+  ]) {
+    throwOnError(result.error)
+  }
+  if (!shopResult.data || !settingsResult.data) {
+    throw new Error('Shop details or settings are missing.')
+  }
+
+  const customers = customersResult.data ?? []
+  const bookings = bookingsResult.data ?? []
+  const items = itemsResult.data ?? []
+  const snapshotByItem = new Map((snapshotsResult.data ?? []).map((row) => [row.booking_item_id, row]))
+  const customizationByItem = new Map((customizationsResult.data ?? []).map((row) => [row.booking_item_id, row]))
+  const itemsByBooking = new Map<string, OrderGarment[]>()
+
+  for (const item of items) {
+    const details = objectValue(customizationByItem.get(item.id)?.details)
+    const snapshot = snapshotByItem.get(item.id)
+    const garment: OrderGarment = {
+      id: item.id,
+      garmentTypeId: item.garment_type_id,
+      name: item.garment_name,
+      quantity: item.quantity,
+      charge: Number(item.unit_price),
+      mode: enumValue(item.measurement_mode, ['Normal', 'Sample'] as const, 'measurement mode'),
+      unit: enumValue(item.measurement_unit, ['Inches', 'Centimeters'] as const, 'measurement unit'),
+      fields: parseMeasurementFields(snapshot?.snapshot),
+      fitting: enumValue(item.fitting, ['Slim Fit', 'Medium Fit', 'Loose Fit'] as const, 'fitting'),
+      instructions: item.instructions,
+      buttonOption: item.button_option
+        ? enumValue(item.button_option, ['Normal Button', 'Fancy Button', 'Clip Button'] as const, 'button option')
+        : undefined,
+      makkhi: details.makkhi === true,
+      embroidery: details.embroidery === true,
+      customizationNotes: typeof details.notes === 'string' ? details.notes : '',
+      cuttingStatus: enumValue(item.cutting_status, ['Pending', 'Completed'] as const, 'cutting status'),
+      measurementVersionId: snapshot?.measurement_version_id ?? '',
+    }
+    const bookingItems = itemsByBooking.get(item.booking_id) ?? []
+    bookingItems.push(garment)
+    itemsByBooking.set(item.booking_id, bookingItems)
+  }
+
+  const customerList: Customer[] = customers.map((customer) => ({
+    id: customer.id,
+    serialNumber: customer.serial_number,
+    firstName: customer.first_name,
+    surname: customer.surname,
+    mobile: customer.mobile,
+    address: customer.address ?? undefined,
+  }))
+
+  const invoices = invoicesResult.data ?? []
+  const invoiceByBooking = new Map(invoices.map((invoice) => [invoice.booking_id, invoice]))
+  const paymentsByInvoice = new Map<string, PaymentRecord[]>()
+  for (const payment of paymentsResult.data ?? []) {
+    const history = paymentsByInvoice.get(payment.invoice_id) ?? []
+    history.push({
+      id: payment.id,
+      amount: Number(payment.amount),
+      method: payment.payment_method,
+      reference: payment.reference ?? '',
+      receivedAt: payment.received_at,
+    })
+    paymentsByInvoice.set(payment.invoice_id, history)
+  }
+
+  const orderList: Order[] = bookings.map((booking) => {
+    const invoice = invoiceByBooking.get(booking.id)
+    const total = Number(invoice?.total_amount ?? booking.total_amount)
+    const paid = Number(invoice?.paid_amount ?? 0)
+    const balance = Number(invoice?.balance_amount ?? Math.max(0, total - paid))
+    return {
+      id: booking.id,
+      invoiceId: invoice?.id ?? '',
+      slipNumber: `MM-${booking.slip_number}`,
+      billBookNumber: invoice ? String(invoice.bill_book_number) : '',
+      customerId: booking.customer_id,
+      bookingDate: booking.booking_date,
+      deliveryDate: booking.delivery_date,
+      trialDate: booking.trial_date,
+      cuttingDate: booking.cutting_date ?? booking.delivery_date,
+      status: enumValue(booking.status, ['Pending', 'In Progress', 'Ready', 'Delivered', 'Cancelled'] as const, 'order status'),
+      garments: itemsByBooking.get(booking.id) ?? [],
+      payment: {
+        total,
+        discount: Number(invoice?.discount_amount ?? 0),
+        advance: paid,
+        balance,
+        status: balance <= 0 ? 'Paid' : paid > 0 ? 'Partial' : 'Pending',
+        history: invoice ? paymentsByInvoice.get(invoice.id) ?? [] : [],
+      },
+    }
+  })
+
+  const profilesById = new Map((profilesResult.data ?? []).map((profile) => [profile.id, profile]))
+  const valuesByVersion = new Map<string, MeasurementField[]>()
+  for (const value of valuesResult.data ?? []) {
+    const fields = valuesByVersion.get(value.measurement_version_id) ?? []
+    fields.push({
+      key: value.field_key,
+      label: value.field_label,
+      value: value.value === null ? '' : Number(value.value),
+    })
+    valuesByVersion.set(value.measurement_version_id, fields)
+  }
+
+  const measurementVersions: MeasurementVersion[] = (versionsResult.data ?? []).map((version) => {
+    const profile = profilesById.get(version.measurement_profile_id)
+    if (!profile) throw new Error(`Measurement profile ${version.measurement_profile_id} is missing.`)
+    return {
+      id: version.id,
+      customerId: profile.customer_id,
+      garmentTypeId: profile.garment_category_id,
+      versionNumber: version.version_number,
+      garmentName: version.garment_name,
+      mode: enumValue(version.measurement_mode, ['Normal', 'Sample'] as const, 'measurement mode'),
+      unit: enumValue(version.measurement_unit, ['Inches', 'Centimeters'] as const, 'measurement unit'),
+      createdAt: version.created_at.slice(0, 10),
+      fields: valuesByVersion.get(version.id) ?? [],
+    }
+  })
+
+  const shop = shopResult.data
+  const settings = settingsResult.data
+  return {
+    customers: customerList,
+    orders: orderList,
+    measurementVersions,
+    shopName: shop.name,
+    role,
+    settings: {
+      shopName: shop.name,
+      contact: shop.contact ?? '',
+      address: shop.address ?? '',
+      defaultDeliveryDays: settings.default_delivery_days,
+      defaultCuttingDays: settings.default_cutting_days,
+      measurementUnit: enumValue(settings.measurement_unit, ['Inches', 'Centimeters'] as const, 'measurement unit'),
+    },
+  }
+}
+
+export async function updateCustomer(shopId: string, customerId: string, changes: CustomerUpdate): Promise<void> {
+  const { data, error } = await getSupabaseClient()
+    .from('customers')
+    .update({
+      first_name: changes.firstName.trim(),
+      surname: changes.surname.trim(),
+      mobile: changes.mobile.trim(),
+      address: changes.address.trim() || null,
+    })
+    .eq('shop_id', shopId)
+    .eq('id', customerId)
+    .select('id')
+    .single()
+  throwOnError(error)
+  if (!data) throw new Error('Customer update did not affect a record.')
+}
+
+export async function createBooking(shopId: string, input: BookingInput): Promise<string> {
+  const { data, error } = await getSupabaseClient().rpc('create_booking_with_customer', {
+    p_shop_id: shopId,
+    p_customer_id: input.customerId || null,
+    p_first_name: input.firstName,
+    p_surname: input.surname,
+    p_mobile: input.mobile,
+    p_address: input.address ?? null,
+    p_booking_date: input.bookingDate,
+    p_delivery_date: input.deliveryDate,
+    p_trial_date: input.trialDate || null,
+    p_is_urgent: input.urgent,
+    p_items: input.garments.map((garment) => {
+      const customizations = garment.makkhi || garment.embroidery || garment.customizationNotes.trim()
+        ? {
+            makkhi: garment.makkhi,
+            embroidery: garment.embroidery,
+            notes: garment.customizationNotes,
+          }
+        : null
+      return {
+        garment_type_id: garment.garmentTypeId,
+        garment_name: garment.name,
+        quantity: garment.quantity,
+        unit_price: garment.charge,
+        measurement_mode: garment.mode,
+        measurement_unit: garment.unit,
+        fitting: garment.fitting,
+        instructions: garment.instructions,
+        button_option: garment.buttonOption ?? null,
+        measurement_version_id: garment.measurementVersionId || null,
+        measurements: serializeMeasurementFields(garment.fields),
+        customizations,
+      }
+    }),
+    p_discount_amount: input.discount,
+    p_advance_amount: input.advance,
+    p_idempotency_key: input.idempotencyKey,
+  })
+  throwOnError(error)
+  const booking = data?.[0]
+  if (!booking) throw new Error('Booking was not returned by the database.')
+  return `MM-${booking.slip_number}`
+}
+
+export async function saveMeasurementSet(
+  shopId: string,
+  customer: MeasurementCustomerInput,
+  garments: OrderGarment[],
+): Promise<string[]> {
+  const { data, error } = await getSupabaseClient().rpc('save_measurement_set', {
+    p_shop_id: shopId,
+    p_customer_id: customer.customerId || null,
+    p_first_name: customer.firstName,
+    p_surname: customer.surname,
+    p_mobile: customer.mobile,
+    p_address: customer.address ?? null,
+    p_versions: garments.map((garment) => ({
+      garment_type_id: garment.garmentTypeId,
+      garment_name: garment.name,
+      measurement_mode: garment.mode,
+      measurement_unit: garment.unit,
+      fields: serializeMeasurementFields(garment.fields),
+    })),
+  })
+  throwOnError(error)
+  const versionIds = data?.[0]?.version_ids
+  if (!versionIds) throw new Error('Measurement versions were not returned by the database.')
+  return versionIds
+}
+
+export async function recordPayment(
+  shopId: string,
+  invoiceId: string,
+  amount: number,
+  method: string,
+  reference: string,
+  idempotencyKey: string,
+): Promise<void> {
+  const { data, error } = await getSupabaseClient().rpc('record_payment', {
+    p_shop_id: shopId,
+    p_invoice_id: invoiceId,
+    p_amount: amount,
+    p_payment_method: method,
+    p_reference: reference || null,
+    p_idempotency_key: idempotencyKey,
+  })
+  throwOnError(error)
+  if (!data?.[0]?.payment_id) throw new Error('Payment was not returned by the database.')
+}
+
+export async function updateBooking(
+  shopId: string,
+  bookingId: string,
+  changes: Partial<Pick<Order, 'status' | 'deliveryDate' | 'trialDate' | 'cuttingDate'>>,
+): Promise<void> {
+  const result = await getSupabaseClient()
+    .from('bookings')
+    .update({
+      ...(changes.status !== undefined ? { status: changes.status } : {}),
+      ...(changes.deliveryDate !== undefined ? { delivery_date: changes.deliveryDate } : {}),
+      ...(changes.trialDate !== undefined ? { trial_date: changes.trialDate } : {}),
+      ...(changes.cuttingDate !== undefined ? { cutting_date: changes.cuttingDate } : {}),
+    })
+    .eq('shop_id', shopId)
+    .eq('id', bookingId)
+    .select('id')
+    .single()
+  throwOnError(result.error)
+  if (!result.data) throw new Error('Booking update did not affect a record.')
+}
+
+export async function updateCuttingStatus(
+  shopId: string,
+  bookingItemId: string,
+  status: CuttingStatus,
+): Promise<void> {
+  const result = await getSupabaseClient()
+    .from('booking_items')
+    .update({ cutting_status: status })
+    .eq('shop_id', shopId)
+    .eq('id', bookingItemId)
+    .select('id')
+    .single()
+  throwOnError(result.error)
+  if (!result.data) throw new Error('Cutting update did not affect a record.')
+}
+
+export async function saveShopSettings(shopId: string, settings: ShopSettings): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('update_shop_settings', {
+    p_shop_id: shopId,
+    p_name: settings.shopName,
+    p_contact: settings.contact || null,
+    p_address: settings.address || null,
+    p_default_delivery_days: settings.defaultDeliveryDays,
+    p_default_cutting_days: settings.defaultCuttingDays,
+    p_measurement_unit: settings.measurementUnit,
+  })
+  throwOnError(error)
+}
+

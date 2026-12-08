@@ -1,4 +1,4 @@
-﻿import { getSupabaseClient } from '../lib/supabase'
+import { getSupabaseClient } from '../lib/supabase'
 import type {
   CuttingStatus,
   Customer,
@@ -184,6 +184,21 @@ async function fetchAllRows<T>(
   }
 
   return { data: rows, error: null }
+}
+
+export async function loadShopMetadata(shopId: string, role: ShopRole): Promise<BusinessData> {
+  const supabase = getSupabaseClient()
+  const [shop, settings] = await Promise.all([
+    supabase.from('shops').select('name, contact, address').eq('id', shopId).single(),
+    supabase.from('shop_settings').select('default_delivery_days, default_cutting_days, measurement_unit').eq('shop_id', shopId).single(),
+  ])
+  throwOnError(shop.error)
+  throwOnError(settings.error)
+  if (!shop.data || !settings.data) throw new Error('Shop details or settings are missing.')
+  return { customers: [], orders: [], measurementVersions: [], role, shopName: shop.data.name,
+    settings: { shopName: shop.data.name, contact: shop.data.contact ?? '', address: shop.data.address ?? '',
+      defaultDeliveryDays: settings.data.default_delivery_days, defaultCuttingDays: settings.data.default_cutting_days,
+      measurementUnit: enumValue(settings.data.measurement_unit, ['Inches', 'Centimeters'] as const, 'measurement unit') } }
 }
 
 export async function loadBusinessData(shopId: string, role: ShopRole): Promise<BusinessData> {
