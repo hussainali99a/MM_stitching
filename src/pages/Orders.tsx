@@ -1,15 +1,20 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { createWhatsAppReceipt, createWhatsAppUrl } from '../utils/whatsapp'
+import { getSupabaseClient } from '../lib/supabase'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Search, Eye, MessageCircle, CalendarDays, IndianRupee, Printer, X } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { useApp } from '../context/appContext'
 import { formatDate, kolkataToday } from '../utils/dates'
 import type { OrderStatus } from '../types'
 
 export default function Orders() {
-  const { customers, orders, settings, updateOrder, recordPayment } = useApp()
-  const [query, setQuery] = useState('')
+  const { customers, orders, settings, shopId, updateOrder, recordPayment } = useApp()
+  const [params] = useSearchParams()
+  const [query, setQuery] = useState(params.get('slip') || '')
   const [status, setStatus] = useState('All')
   const [deliveryDate, setDeliveryDate] = useState('')
   const [preview, setPreview] = useState('')
+  const [whatsappOrderId, setWhatsappOrderId] = useState('')
   const [saveError, setSaveError] = useState('')
   const [paymentOrderId, setPaymentOrderId] = useState('')
   const [paymentAmount, setPaymentAmount] = useState<number | ''>('')
@@ -19,11 +24,10 @@ export default function Orders() {
   const [savingPayment, setSavingPayment] = useState(false)
   const [receiptOrderId, setReceiptOrderId] = useState('')
   const paymentIdempotencyKey = useRef<string | null>(null)
-  const filtered = useMemo(() => orders.filter((order) => {
-    const customer = customers.find((item) => item.id === order.customerId)
-    const searchable = `${customer?.firstName || ''} ${customer?.surname || ''} ${customer?.mobile || ''} ${customer?.id || ''} ${customer?.serialNumber || ''} ${order.slipNumber} ${order.billBookNumber}`.toLowerCase()
-    return (!query || searchable.includes(query.toLowerCase())) && (status === 'All' || order.status === status) && (!deliveryDate || order.deliveryDate === deliveryDate)
-  }), [orders, customers, query, status, deliveryDate])
+  const customersById = useMemo(
+    () => new Map(customers.map(customer => [customer.id, customer])),
+    [customers]
+  )
 
   async function saveOrder(orderId: string, patch: Partial<(typeof orders)[number]>) {
     setSaveError('')
@@ -33,6 +37,25 @@ export default function Orders() {
       setSaveError(error instanceof Error ? error.message : 'Order update failed.')
     }
   }
+
+  const whatsappOrder = orders.find(
+    order => order.id === whatsappOrderId
+  )
+
+  const whatsappCustomer = whatsappOrder
+    ? customersById.get(whatsappOrder.customerId)
+    : undefined
+
+  const whatsappMessage = whatsappOrder && whatsappCustomer
+    ? createWhatsAppReceipt(whatsappOrder, whatsappCustomer)
+    : ''
+
+  const whatsappUrl = whatsappCustomer
+    ? createWhatsAppUrl(
+        whatsappCustomer.mobile,
+        whatsappMessage
+      )
+    : null
 
   const paymentOrder = orders.find((order) => order.id === paymentOrderId)
   const receiptOrder = orders.find((order) => order.id === receiptOrderId)
@@ -76,19 +99,237 @@ export default function Orders() {
     }
   }
 
+
+  const PAGE_SIZE = 50
+
+  const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [orderIds, setOrderIds] = useState<string[]>([])
+  const [loadingPage, setLoadingPage] = useState(true)
+  const [pageError, setPageError] = useState('')
+
+  const ordersById = useMemo(
+    () => new Map(orders.map(order => [order.id, order])),
+    [orders]
+  )
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const currentPage = page
+
+  const visibleRows = useMemo(
+    () => orderIds.flatMap(id => {
+      const order = ordersById.get(id)
+      return order ? [order] : []
+    }),
+    [orderIds, ordersById]
+  )
+
+  useEffect(() => {
+    if (!shopId) return
+
+    let cancelled = false
+    const controller = new AbortController()
+
+    setLoadingPage(true)
+    setPageError('')
+    setOrderIds([])
+
+    const timer = setTimeout(async () => {
+      try {
+        const client = getSupabaseClient()
+
+        const { data, error } = await client
+          .rpc('search_orders_page' as never, {
+            p_shop_id: shopId,
+            p_search: query.trim(),
+            p_status: status,
+            p_delivery_date: deliveryDate || null,
+            p_limit: PAGE_SIZE,
+            p_offset: (page - 1) * PAGE_SIZE,
+          } as never)
+          .abortSignal(controller.signal)
+
+        if (cancelled) return
+        if (error) throw error
+
+        const rows = (data ?? []) as unknown as {
+          order_id: string
+          total_records: number | string
+        }[]
+
+        if (rows.length === 0 && page > 1) {
+          setPage(1)
+          return
+        }
+
+        setOrderIds(rows.map(row => row.order_id))
+        setTotal(Number(rows[0]?.total_records ?? 0))
+
+      } catch (error) {
+        if (!cancelled) {
+          setOrderIds([])
+          setTotal(0)
+          setPageError(
+            error instanceof Error
+              ? error.message
+              : String((error as { message?: string })?.message
+                  ?? 'Unable to load orders.')
+          )
+        }
+      } finally {
+        if (!cancelled) setLoadingPage(false)
+      }
+    }, query.trim() ? 300 : 0)
+
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [shopId, query, status, deliveryDate, page, orders])
+
+
   return (
     <div className="page">
       <div className="page-heading"><div><span className="eyebrow">Order register</span><h2>Orders</h2></div></div>
       <section className="panel">
         {saveError && <div className="alert error" role="alert">{saveError}</div>}
-        <div className="filter-row"><div className="search-box"><Search size={18} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Customer, mobile, slip or bill number" /></div><select value={status} onChange={(e) => setStatus(e.target.value)}><option>All</option>{['Pending','In Progress','Ready','Delivered','Cancelled'].map((item) => <option key={item}>{item}</option>)}</select><div className="date-filter"><CalendarDays size={17} /><input type="date" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} /></div></div>
-        <div className="table-wrap"><table><thead><tr><th>Slip / Bill</th><th>Customer</th><th>Garments</th><th>Booking</th><th>Trial</th><th>Delivery</th><th>Cutting</th><th>Status</th><th>Total / Balance</th><th>Actions</th></tr></thead><tbody>{filtered.map((order) => {
-          const customer = customers.find((item) => item.id === order.customerId)!
-          return <tr key={order.id}><td><strong>{order.slipNumber}</strong><span className="cell-sub">Bill {order.billBookNumber || '—'}</span></td><td><strong>{customer?.firstName} {customer?.surname}</strong><span className="cell-sub">{customer?.mobile}</span></td><td>{order.garments.map((garment) => garment.name).join(', ')}</td><td>{formatDate(order.bookingDate)}</td><td><input className="table-date" type="date" value={order.trialDate ?? ''} onChange={(e) => void saveOrder(order.id, { trialDate: e.target.value || null })} /></td><td><input className="table-date" type="date" value={order.deliveryDate} onChange={(e) => { const next = e.target.value; const date = new Date(`${next}T00:00:00Z`); date.setUTCDate(date.getUTCDate() - settings.defaultCuttingDays); void saveOrder(order.id, { deliveryDate: next, cuttingDate: date.toISOString().slice(0, 10) }) }} /></td><td><span className={`status ${order.garments.every((g) => g.cuttingStatus === 'Completed') ? 'green' : order.cuttingDate < kolkataToday() ? 'red' : 'amber'}`}>{order.garments.every((g) => g.cuttingStatus === 'Completed') ? 'Completed' : 'Pending'}</span></td><td><select className="status-select" value={order.status} onChange={(e) => void saveOrder(order.id, { status: e.target.value as OrderStatus })}>{['Pending','In Progress','Ready','Delivered','Cancelled'].map((item) => <option key={item}>{item}</option>)}</select></td><td><strong>₹{order.payment.total.toLocaleString('en-IN')}</strong><span className="cell-sub">Due ₹{order.payment.balance.toLocaleString('en-IN')}</span></td><td><div className="action-buttons"><button className="icon-button" title="View details" onClick={() => setPreview(`${order.slipNumber} · Bill ${order.billBookNumber}\n${customer?.firstName} ${customer?.surname}\n${order.garments.map((g) => `${g.name}: ${g.quantity} × ₹${g.charge}, ${g.fitting}, ${g.instructions || 'No special instructions'}\nMeasurements: ${g.fields.map((f) => `${f.label} ${f.value}${g.unit === 'Inches' ? ' in' : ' cm'}`).join(', ')}`).join('\n')}\nTotal ₹${order.payment.total}, Discount ₹${order.payment.discount}, Advance ₹${order.payment.advance}, Balance ₹${order.payment.balance}\nPayment history:\n${order.payment.history.map((payment) => `${payment.method} ₹${payment.amount} ${payment.reference}`).join('\n')}`)}><Eye size={16} /></button><button className="icon-button" title="WhatsApp preview" onClick={() => setPreview(`Assalam-o-Alaikum ${customer?.firstName}, your order ${order.slipNumber} is ${order.status.toLowerCase()}. Delivery date: ${formatDate(order.deliveryDate)}. Thank you — M.M Stitching.`)}><MessageCircle size={16} /></button>{order.payment.balance > 0 && <button className="icon-button" title="Record payment" onClick={() => openPayment(order.id)}><IndianRupee size={16} /></button>}<button className="icon-button" title="Print receipt" onClick={() => setReceiptOrderId(order.id)}><Printer size={16} /></button></div></td></tr>
+        <div className="filter-row"><div className="search-box"><Search size={18} /><input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} placeholder="Customer, mobile, slip or bill number" /></div><select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}><option>All</option>{['Pending','In Progress','Ready','Delivered','Cancelled'].map((item) => <option key={item}>{item}</option>)}</select><div className="date-filter"><CalendarDays size={17} /><input type="date" value={deliveryDate} onChange={(e) => { setDeliveryDate(e.target.value); setPage(1) }} /></div></div>
+        <div className="table-wrap"><table><thead><tr><th>Slip / Bill</th><th>Customer</th><th>Garments</th><th>Booking</th><th>Trial</th><th>Delivery</th><th>Cutting</th><th>Status</th><th>Total / Balance</th><th>Actions</th></tr></thead><tbody>{visibleRows.map((order) => {
+          const customer = customersById.get(order.customerId)!
+          return <tr key={order.id}><td><strong>{order.slipNumber}</strong><span className="cell-sub">Bill {order.billBookNumber || '—'}</span></td><td><strong>{customer?.firstName} {customer?.surname}</strong><span className="cell-sub">{customer?.mobile}</span></td><td>{order.garments.map((garment) => garment.name).join(', ')}</td><td>{formatDate(order.bookingDate)}</td><td><input className="table-date" type="date" value={order.trialDate ?? ''} onChange={(e) => void saveOrder(order.id, { trialDate: e.target.value || null })} /></td><td><input className="table-date" type="date" value={order.deliveryDate} onChange={(e) => { const next = e.target.value; if (!next || next < order.bookingDate || (order.trialDate && next < order.trialDate)) { setSaveError('Enter a valid delivery date.'); return } const date = new Date(`${next}T00:00:00Z`); date.setUTCDate(date.getUTCDate() - settings.defaultCuttingDays); void saveOrder(order.id, { deliveryDate: next, cuttingDate: date.toISOString().slice(0, 10) }) }} /></td><td><span className={`status ${order.garments.every((g) => g.cuttingStatus === 'Completed') ? 'green' : order.cuttingDate < kolkataToday() ? 'red' : 'amber'}`}>{order.garments.every((g) => g.cuttingStatus === 'Completed') ? 'Completed' : 'Pending'}</span></td><td><select className="status-select" value={order.status} onChange={(e) => void saveOrder(order.id, { status: e.target.value as OrderStatus })}>{['Pending','In Progress','Ready','Delivered','Cancelled'].map((item) => <option key={item}>{item}</option>)}</select></td><td><strong>₹{order.payment.total.toLocaleString('en-IN')}</strong><span className="cell-sub">Due ₹{order.payment.balance.toLocaleString('en-IN')}</span></td><td><div className="action-buttons"><button className="icon-button" title="View details" onClick={() => setPreview(`${order.slipNumber} · Bill ${order.billBookNumber}\n${customer?.firstName} ${customer?.surname}\n${order.garments.map((g) => `${g.name}: ${g.quantity} × ₹${g.charge}, ${g.fitting}, ${g.instructions || 'No special instructions'}\nMeasurements: ${g.fields.map((f) => `${f.label} ${f.value}${g.unit === 'Inches' ? ' in' : ' cm'}`).join(', ')}`).join('\n')}\nTotal ₹${order.payment.total}, Discount ₹${order.payment.discount}, Advance ₹${order.payment.advance}, Balance ₹${order.payment.balance}\nPayment history:\n${order.payment.history.map((payment) => `${payment.method} ₹${payment.amount} ${payment.reference}`).join('\n')}`)}><Eye size={16} /></button><button
+  className="icon-button"
+  title="Send receipt via WhatsApp"
+  aria-label="Send receipt via WhatsApp"
+  onClick={() => setWhatsappOrderId(order.id)}
+>
+  <MessageCircle size={16} />
+</button>{order.payment.balance > 0 && <button className="icon-button" title="Record payment" onClick={() => openPayment(order.id)}><IndianRupee size={16} /></button>}<button className="icon-button" title="Print receipt" onClick={() => setReceiptOrderId(order.id)}><Printer size={16} /></button></div></td></tr>
         })}</tbody></table></div>
-        {filtered.length === 0 && <div className="empty-state"><Search size={28} /><h3>No orders found</h3></div>}
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12,
+          padding: '16px 0'
+        }}>
+          <span>
+            {total === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1}
+            {' - '}
+            {Math.min(currentPage * PAGE_SIZE, total)}
+            {' of '}
+            {total.toLocaleString('en-IN')} records
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button className="secondary"
+              disabled={loadingPage || currentPage <= 1}
+              onClick={() => setPage(currentPage - 1)}>
+              Previous
+            </button>
+            <span>{currentPage} / {totalPages}</span>
+            <button className="secondary"
+              disabled={loadingPage || currentPage >= totalPages}
+              onClick={() => setPage(currentPage + 1)}>
+              Next
+            </button>
+          </div>
+        </div>
+        {loadingPage && <p role="status">Loading orders...</p>}
+        {pageError && <div className="alert error" role="alert">{pageError}</div>}
+        {!loadingPage && !pageError && total === 0 && <div className="empty-state"><Search size={28} /><h3>No orders found</h3></div>}
       </section>
-      {preview && <div className="modal-backdrop" onClick={() => setPreview('')}><div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}><div className="modal-header"><h3>Order / WhatsApp Preview</h3><button className="icon-button" onClick={() => setPreview('')}>×</button></div><pre>{preview}</pre><div className="modal-actions"><button className="secondary" onClick={() => setPreview('')}>Close</button></div></div></div>}
+      {preview && <div className="modal-backdrop" onClick={() => setPreview('')}><div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}><div className="modal-header"><h3>Order Details</h3><button className="icon-button" onClick={() => setPreview('')}>×</button></div><pre>{preview}</pre><div className="modal-actions"><button className="secondary" onClick={() => setPreview('')}>Close</button></div></div></div>}
+      {whatsappOrder && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setWhatsappOrderId('')}
+        >
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="whatsapp-title"
+            onClick={event => event.stopPropagation()}
+          >
+            <div className="modal-header">
+              <h3 id="whatsapp-title">
+                Send Receipt via WhatsApp
+              </h3>
+              <button
+                className="icon-button"
+                aria-label="Close WhatsApp receipt"
+                onClick={() => setWhatsappOrderId('')}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <p>
+              <strong>Customer:</strong>{' '}
+              {whatsappCustomer?.firstName}{' '}
+              {whatsappCustomer?.surname}
+            </p>
+
+            <p>
+              <strong>Mobile:</strong>{' '}
+              {whatsappCustomer?.mobile || 'Not available'}
+            </p>
+
+            {!whatsappUrl && (
+              <div className="alert error" role="alert">
+                A valid Indian mobile number is required.
+                Update the customer's mobile number before
+                sending this receipt.
+              </div>
+            )}
+
+            <pre style={{
+              whiteSpace: 'pre-wrap',
+              overflowWrap: 'anywhere',
+              background: '#e7f5df',
+              color: '#16351e',
+              borderRadius: 12,
+              padding: 16,
+              lineHeight: 1.5,
+              maxHeight: '50vh',
+              overflowY: 'auto',
+            }}>
+              {whatsappMessage}
+            </pre>
+
+            <div className="modal-actions">
+              <button
+                className="secondary"
+                onClick={() => setWhatsappOrderId('')}
+              >
+                Close
+              </button>
+
+              <button
+                className="primary"
+                disabled={!whatsappUrl}
+                style={{
+                  background: '#128c4a',
+                  color: '#ffffff',
+                }}
+                onClick={() => {
+                  if (whatsappUrl) {
+                    window.open(
+                      whatsappUrl,
+                      '_blank',
+                      'noopener,noreferrer'
+                    )
+                  }
+                }}
+              >
+                <MessageCircle size={18} />
+                Send via WhatsApp
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {paymentOrder && <div className="modal-backdrop" onClick={() => setPaymentOrderId('')}><form className="modal" role="dialog" aria-modal="true" aria-labelledby="payment-title" onSubmit={(event) => void submitPayment(event)} onClick={(event) => event.stopPropagation()}>
         <div className="modal-header"><h3 id="payment-title">Record Payment · {paymentOrder.slipNumber}</h3><button className="icon-button" type="button" onClick={() => setPaymentOrderId('')} aria-label="Close payment form"><X size={18} /></button></div>
         <p>Outstanding balance: ₹{paymentOrder.payment.balance.toLocaleString('en-IN')}</p>

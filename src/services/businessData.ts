@@ -1,4 +1,4 @@
-import { getSupabaseClient } from '../lib/supabase'
+﻿import { getSupabaseClient } from '../lib/supabase'
 import type {
   CuttingStatus,
   Customer,
@@ -156,6 +156,36 @@ export async function bootstrapInitialAdmin(): Promise<string | null> {
   return data
 }
 
+
+const DATABASE_PAGE_SIZE = 1000
+
+async function fetchAllRows<T>(
+  query: (from: number, to: number) => PromiseLike<{
+    data: T[] | null
+    error: { message: string; code?: string; hint?: string } | null
+  }>,
+): Promise<{ data: T[]; error: null }> {
+  const rows: T[] = []
+  let offset = 0
+
+  while (true) {
+    const result = await query(
+      offset,
+      offset + DATABASE_PAGE_SIZE - 1,
+    )
+
+    throwOnError(result.error)
+
+    const page = result.data ?? []
+    if (page.length === 0) break
+
+    rows.push(...page)
+    offset += page.length
+  }
+
+  return { data: rows, error: null }
+}
+
 export async function loadBusinessData(shopId: string, role: ShopRole): Promise<BusinessData> {
   const supabase = getSupabaseClient()
   const [
@@ -172,40 +202,60 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
     shopResult,
     settingsResult,
   ] = await Promise.all([
-    supabase.from('customers')
+    fetchAllRows((from, to) => supabase.from('customers')
       .select('id, serial_number, first_name, surname, mobile, address')
       .eq('shop_id', shopId)
-      .order('surname'),
-    supabase.from('bookings')
+      .order('surname')
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('bookings')
       .select('id, slip_number, customer_id, booking_date, delivery_date, trial_date, cutting_date, status, total_amount')
       .eq('shop_id', shopId)
-      .order('booking_date', { ascending: false }),
-    supabase.from('booking_items')
+      .order('booking_date', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('booking_items')
       .select('id, booking_id, garment_type_id, garment_name, quantity, unit_price, measurement_mode, measurement_unit, fitting, instructions, button_option, cutting_status')
-      .eq('shop_id', shopId),
-    supabase.from('booking_measurement_snapshots')
+      .eq('shop_id', shopId)
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('booking_measurement_snapshots')
       .select('booking_item_id, measurement_version_id, snapshot')
-      .eq('shop_id', shopId),
-    supabase.from('garment_customizations')
+      .eq('shop_id', shopId)
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('garment_customizations')
       .select('booking_item_id, details')
-      .eq('shop_id', shopId),
-    supabase.from('invoices')
+      .eq('shop_id', shopId)
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('invoices')
       .select('id, booking_id, bill_book_number, discount_amount, total_amount, paid_amount, balance_amount')
-      .eq('shop_id', shopId),
-    supabase.from('payments')
+      .eq('shop_id', shopId)
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('payments')
       .select('id, invoice_id, amount, payment_method, reference, received_at')
       .eq('shop_id', shopId)
-      .order('received_at'),
-    supabase.from('measurement_versions')
+      .order('received_at')
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('measurement_versions')
       .select('id, measurement_profile_id, version_number, garment_name, measurement_mode, measurement_unit, created_at')
       .eq('shop_id', shopId)
-      .order('created_at', { ascending: false }),
-    supabase.from('measurement_profiles')
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('measurement_profiles')
       .select('id, customer_id, garment_category_id')
-      .eq('shop_id', shopId),
-    supabase.from('measurement_values')
+      .eq('shop_id', shopId)
+      .order('id', { ascending: true })
+      .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('measurement_values')
       .select('measurement_version_id, field_key, field_label, value')
-      .eq('shop_id', shopId),
+      .eq('shop_id', shopId)
+      .order('id', { ascending: true })
+      .range(from, to)),
     supabase.from('shops')
       .select('name, contact, address')
       .eq('id', shopId)
@@ -518,3 +568,4 @@ export async function saveShopSettings(shopId: string, settings: ShopSettings): 
   })
   throwOnError(error)
 }
+

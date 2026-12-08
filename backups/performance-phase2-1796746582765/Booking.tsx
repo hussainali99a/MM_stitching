@@ -1,0 +1,451 @@
+import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useSearchParams, useNavigate } from 'react-router-dom'
+import { Check, ChevronDown, ChevronUp, Plus, Search, Trash2, Save, User } from 'lucide-react'
+import { useApp } from '../context/appContext'
+import { GARMENTS } from '../config/garments'
+import { addDays, kolkataToday } from '../utils/dates'
+import { calculateBalance } from '../utils/money'
+import type { Fitting, MeasurementField, MeasurementMode, MeasurementUnit, MeasurementVersion, OrderGarment } from '../types'
+
+interface DraftGarment {
+  id: string
+  garmentTypeId: string
+  name: string
+  quantity: number
+  charge: number
+  mode: MeasurementMode
+  unit: MeasurementUnit
+  fields: MeasurementField[]
+  fitting: Fitting
+  instructions: string
+  buttonOption?: 'Normal Button' | 'Fancy Button' | 'Clip Button'
+  makkhi: boolean
+  embroidery: boolean
+  customizationNotes: string
+  cuttingStatus: 'Pending' | 'Completed'
+  measurementVersionId: string
+  expanded: boolean
+  customName: string
+}
+
+function makeGarment(typeId: string): DraftGarment {
+  const type = GARMENTS.find((item) => item.id === typeId)!
+  return {
+    id: `g-${crypto.randomUUID()}`,
+    garmentTypeId: type.id,
+    name: type.name,
+    quantity: 1,
+    charge: type.charge,
+    mode: 'Normal',
+    unit: 'Inches',
+    fields: type.fields.map((label) => ({ key: label, label, value: '' })),
+    fitting: 'Medium Fit',
+    instructions: '',
+    makkhi: false,
+    embroidery: false,
+    customizationNotes: '',
+    buttonOption: type.id === 'kurta' ? 'Normal Button' : type.id === 'pathani' ? 'Normal Button' : undefined,
+    cuttingStatus: 'Pending',
+    measurementVersionId: '',
+    expanded: true,
+    customName: '',
+  }
+}
+
+function makeDraftFromVersion(version: MeasurementVersion): DraftGarment {
+  const garmentType = GARMENTS.find((item) => item.id === version.garmentTypeId)
+  return {
+    id: `saved-${version.id}`,
+    garmentTypeId: version.garmentTypeId,
+    name: version.garmentName,
+    quantity: 1,
+    charge: garmentType?.charge ?? 0,
+    mode: version.mode,
+    unit: version.unit,
+    fields: version.fields.map((field) => ({ ...field })),
+    fitting: 'Medium Fit',
+    instructions: '',
+    buttonOption: undefined,
+    makkhi: false,
+    embroidery: false,
+    customizationNotes: '',
+    cuttingStatus: 'Pending',
+    measurementVersionId: version.id,
+    expanded: true,
+    customName: '',
+  }
+}
+
+function reuseGarment(garment: OrderGarment): DraftGarment {
+  return {
+    id: `reuse-${garment.id}`,
+    garmentTypeId: garment.garmentTypeId,
+    name: garment.name,
+    quantity: garment.quantity,
+    charge: garment.charge,
+    mode: garment.mode,
+    unit: garment.unit,
+    fields: garment.fields.map((field) => ({ ...field })),
+    fitting: garment.fitting,
+    instructions: garment.instructions,
+    buttonOption: garment.buttonOption,
+    makkhi: garment.makkhi,
+    embroidery: garment.embroidery,
+    customizationNotes: garment.customizationNotes,
+    cuttingStatus: 'Pending',
+    measurementVersionId: garment.measurementVersionId,
+    expanded: true,
+    customName: garment.garmentTypeId === 'other' ? garment.name : '',
+  }
+}
+
+function GarmentIllustration({ id }: { id: string }) {
+  return (
+    <svg viewBox="0 0 80 84" role="img" aria-label="Garment illustration" className="garment-svg">
+      <path d="M28 16 L40 10 L52 16 L64 23 L57 35 L51 31 L51 72 L29 72 L29 31 L23 35 L16 23 Z" fill="#f4f0e6" stroke="#7a6a50" strokeWidth="1.8" />
+      {['kurta','pathani','sherwani','perhan','nehru','saya','safari'].includes(id) && <path d="M40 11 L40 72 M32 23 L40 31 L48 23" fill="none" stroke="#9b865d" strokeWidth="1.4" />}
+      {['shirt','coatpant','2piece','3piece'].includes(id) && <path d="M40 11 L40 72 M31 16 L40 27 L49 16" fill="#fff" stroke="#9b865d" strokeWidth="1.4" />}
+      {['trouser','pant'].includes(id) && <path d="M29 18 L51 18 L49 72 L41 72 L40 38 L39 72 L31 72 Z" fill="#f4f0e6" stroke="#7a6a50" strokeWidth="1.8" />}
+    </svg>
+  )
+}
+
+function KurtaDiagram() {
+  return (
+    <div className="kurta-diagram">
+      <svg viewBox="0 0 220 300" role="img" aria-label="Kurta sample measurement diagram">
+        <path d="M78 42 L110 28 L142 42 L176 61 L158 92 L145 82 L145 260 L75 260 L75 82 L62 92 L44 61 Z" fill="#faf8f1" stroke="#6f624b" strokeWidth="2" />
+        <path d="M110 29 L110 260 M92 43 L110 64 L128 43" fill="none" stroke="#a48c5c" strokeWidth="2" />
+        <g fill="#b58a45" stroke="#fff" strokeWidth="1">
+          <circle cx="110" cy="31" r="4"/><circle cx="110" cy="260" r="4"/><circle cx="75" cy="111" r="4"/><circle cx="145" cy="111" r="4"/><circle cx="75" cy="260" r="4"/><circle cx="145" cy="260" r="4"/>
+        </g>
+        <g stroke="#b58a45" strokeWidth="1.5" fill="none">
+          <path d="M110 31 L110 260"/><path d="M75 111 L145 111"/><path d="M75 260 L145 260"/><path d="M75 82 L145 82"/><path d="M44 61 L62 92"/><path d="M158 92 L176 61"/>
+        </g>
+        <g fill="#4b5563" fontSize="10" fontWeight="700">
+          <text x="116" y="145">Length</text><text x="92" y="105">Chest</text><text x="89" y="178">Stomach</text><text x="91" y="254">Daman</text>
+          <text x="82" y="76">Shoulder</text><text x="165" y="75">Sleeve</text><text x="18" y="74">Cuff</text>
+        </g>
+      </svg>
+    </div>
+  )
+}
+
+export default function Booking() {
+  const {
+    customers,
+    orders,
+    measurementVersions,
+    settings,
+    saveBooking: persistBooking,
+    saveMeasurements: persistMeasurements,
+  } = useApp()
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const initialToday = kolkataToday()
+  const [customerId, setCustomerId] = useState(params.get('customer') || '')
+  const selectedCustomer = customers.find((item) => item.id === customerId)
+  const [firstName, setFirstName] = useState('')
+  const [surname, setSurname] = useState('')
+  const [mobile, setMobile] = useState('')
+  const [address, setAddress] = useState('')
+  const resolvedCustomerId = selectedCustomer?.id ?? ''
+  const resolvedFirstName = selectedCustomer?.firstName ?? firstName
+  const resolvedSurname = selectedCustomer?.surname ?? surname
+  const resolvedMobile = selectedCustomer?.mobile ?? mobile
+  const resolvedAddress = selectedCustomer?.address ?? address
+  const [search, setSearch] = useState('')
+  const [bookingDate, setBookingDate] = useState(initialToday)
+  const [deliveryDate, setDeliveryDate] = useState(addDays(initialToday, settings.defaultDeliveryDays))
+  const [trialDate, setTrialDate] = useState('')
+  const [urgent, setUrgent] = useState(false)
+  const [selected, setSelected] = useState<DraftGarment[]>(() => {
+    const savedVersion = measurementVersions.find((version) => (
+      version.id === params.get('measurementVersion') && version.customerId === customerId
+    ))
+    if (savedVersion) return [makeDraftFromVersion(savedVersion)]
+    if (!customerId || params.get('reuse') !== '1') return []
+    const previous = [...orders]
+      .filter((order) => order.customerId === customerId && (!params.get('order') || order.id === params.get('order')))
+      .sort((a, b) => b.bookingDate.localeCompare(a.bookingDate))[0]
+    return previous?.garments.map(reuseGarment) ?? []
+  })
+  const [advance, setAdvance] = useState<number | ''>('')
+  const [discount, setDiscount] = useState<number | ''>(0)
+  const [errors, setErrors] = useState<string[]>([])
+  const [feedback, setFeedback] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const submissionLock = useRef(false)
+  const idempotencyKey = useRef<string | null>(null)
+  const idempotencyFingerprint = useRef('')
+  const cuttingDate = deliveryDate ? addDays(deliveryDate, -settings.defaultCuttingDays) : ''
+
+  const customerResults = useMemo(() => {
+    if (!search.trim()) return []
+    const term = search.toLowerCase()
+    return customers.filter((customer) => {
+      const customerOrders = orders.filter((order) => order.customerId === customer.id)
+      const searchable = [
+        customer.firstName, customer.surname, customer.mobile, String(customer.serialNumber),
+        customer.id,
+        ...customerOrders.flatMap((order) => [order.slipNumber, order.billBookNumber]),
+      ].join(' ').toLowerCase()
+      return searchable.includes(term)
+    })
+  }, [search, customers, orders])
+
+  const total = selected.reduce((sum, garment) => (
+    sum + Math.round((garment.charge + Number.EPSILON) * 100) * garment.quantity
+  ), 0) / 100
+  const advanceNumber = typeof advance === 'number' ? Math.round(advance * 100) / 100 : 0
+  const discountNumber = typeof discount === 'number' ? Math.round(discount * 100) / 100 : 0
+  const netTotal = total - discountNumber
+  const balance = calculateBalance(total, discountNumber, advanceNumber)
+  const paymentStatus = netTotal === 0 ? 'Paid' : balance === 0 ? 'Paid' : advanceNumber > 0 ? 'Partial' : 'Pending'
+
+  function selectCustomer(id: string) {
+    if (id !== customerId) {
+      setSelected([])
+      setFeedback('')
+      setErrors([])
+    }
+    setCustomerId(id)
+    setSearch('')
+  }
+
+  function toggleGarment(typeId: string) {
+    const existing = selected.find((item) => item.garmentTypeId === typeId)
+    if (existing) setSelected(selected.filter((item) => item.id !== existing.id))
+    else setSelected([...selected, ({...makeGarment(typeId), unit: settings.measurementUnit})])
+  }
+
+  function updateGarment(id: string, patch: Partial<DraftGarment>) {
+    setSelected(current => current.map(item => {
+      if (item.id !== id) return item
+      const changed = patch.fields !== undefined ||
+        patch.unit !== undefined ||
+        patch.mode !== undefined ||
+        patch.customName !== undefined
+      return {
+        ...item,
+        ...(changed ? { measurementVersionId: '' } : {}),
+        ...patch,
+      }
+    }))
+  }
+
+  async function saveMeasurementDrafts() {
+    if (submitting || submissionLock.current) return
+    if (!selected.length) {
+      setErrors(['Select at least one garment before saving measurements.'])
+      return
+    }
+    if (!resolvedFirstName.trim() || !resolvedSurname.trim() || !/^([6-9]\d{9})$/.test(resolvedMobile)) {
+      setErrors(['Enter a customer name and valid 10-digit Indian mobile number before saving measurements.'])
+      return
+    }
+
+    setSubmitting(true)
+    setErrors([])
+    try {
+      const savedIds = await persistMeasurements(
+        {
+          customerId: resolvedCustomerId,
+          firstName: resolvedFirstName,
+          surname: resolvedSurname,
+          mobile: resolvedMobile,
+          address: resolvedAddress,
+        },
+        selected.map((garment) => ({
+          ...garment,
+          name: garment.garmentTypeId === 'other' && garment.customName.trim()
+            ? garment.customName.trim()
+            : garment.name,
+        })),
+      )
+      setSelected((current) => current.map((garment, index) => ({
+        ...garment,
+        measurementVersionId: savedIds[index],
+      })))
+      setFeedback('Measurement versions saved. Earlier versions are preserved.')
+    } catch (saveError) {
+      setErrors([saveError instanceof Error ? saveError.message : 'Measurements could not be saved.'])
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitOrder(event: FormEvent) {
+    event.preventDefault()
+    if (submissionLock.current || submitting) return
+    const issues: string[] = []
+    if (!resolvedFirstName.trim()) issues.push('First name is required.')
+    if (!resolvedSurname.trim()) issues.push('Surname is required.')
+    if (!/^([6-9]\d{9})$/.test(resolvedMobile)) issues.push('Enter a valid 10-digit Indian mobile number.')
+    if (!bookingDate) issues.push('Booking date is required.')
+    if (!deliveryDate) issues.push('Delivery date is required.')
+    if (deliveryDate && bookingDate && deliveryDate < bookingDate)
+      issues.push('Delivery cannot be before booking.')
+    if (trialDate && (trialDate < bookingDate || trialDate > deliveryDate))
+      issues.push('Trial date must be between booking and delivery.')
+    if (!selected.length) issues.push('Select at least one garment.')
+    if (selected.some((item) => !Number.isInteger(item.quantity) || item.quantity < 1)) issues.push('Garment quantity must be a positive whole number.')
+    if (selected.some((item) => !Number.isFinite(item.charge) || item.charge < 0)) issues.push('Stitching charges must be valid non-negative amounts.')
+    if (!Number.isFinite(discountNumber) || discountNumber < 0 || discountNumber > total) issues.push('Discount must be between ₹0 and the order total.')
+    if (!Number.isFinite(advanceNumber) || advanceNumber < 0 || advanceNumber > netTotal) issues.push('Advance payment must be between ₹0 and the discounted total.')
+    if (issues.length) {
+      setErrors(issues)
+      setFeedback('')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+
+    const orderGarments: OrderGarment[] = selected.map((item) => ({
+      id: item.id,
+      garmentTypeId: item.garmentTypeId,
+      name: item.garmentTypeId === 'other' && item.customName.trim() ? item.customName.trim() : item.name,
+      quantity: item.quantity,
+      charge: item.charge,
+      mode: item.mode,
+      unit: item.unit,
+      fields: item.fields,
+      fitting: item.fitting,
+      instructions: item.instructions,
+      buttonOption: item.buttonOption,
+      makkhi: item.makkhi,
+      embroidery: item.embroidery,
+      customizationNotes: item.customizationNotes,
+      cuttingStatus: 'Pending',
+      measurementVersionId: item.measurementVersionId,
+    }))
+
+    setSubmitting(true)
+    setErrors([])
+    setFeedback('')
+    try {
+      const fingerprint = JSON.stringify({
+        customerId: resolvedCustomerId, firstName: resolvedFirstName, surname: resolvedSurname,
+        mobile: resolvedMobile, address: resolvedAddress, bookingDate, deliveryDate, trialDate, urgent,
+        garments: orderGarments, discount: discountNumber, advance: advanceNumber,
+      })
+      if (idempotencyKey.current === null || idempotencyFingerprint.current !== fingerprint) {
+        idempotencyKey.current = crypto.randomUUID()
+        idempotencyFingerprint.current = fingerprint
+      }
+      submissionLock.current = true
+      const bookingIdempotencyKey = idempotencyKey.current
+      const slipNumber = await persistBooking({
+        customerId: resolvedCustomerId,
+        firstName: resolvedFirstName,
+        surname: resolvedSurname,
+        mobile: resolvedMobile,
+        address: resolvedAddress,
+        bookingDate,
+        deliveryDate,
+        trialDate: trialDate || null,
+        urgent,
+        garments: orderGarments,
+        discount: discountNumber,
+        advance: advanceNumber,
+        idempotencyKey: bookingIdempotencyKey,
+      })
+      idempotencyKey.current = null
+      idempotencyFingerprint.current = ''
+      setFeedback(`Order ${slipNumber} saved successfully.`)
+    } catch (saveError) {
+      submissionLock.current = false
+      setErrors([saveError instanceof Error ? saveError.message : 'Order could not be saved.'])
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="page booking-page">
+      <div className="page-heading"><div><span className="eyebrow">Unified booking</span><h2>Create New Order</h2></div><div className="heading-actions"><button type="button" className="secondary" onClick={() => navigate('/orders')}>Cancel</button><button type="submit" form="booking-form" className="primary" disabled={submitting || feedback.startsWith("Order ")}><Save size={18} />Save Complete Order</button></div></div>
+      {errors.length > 0 && <div className="alert error" role="alert"><strong>Please correct the following:</strong><ul>{errors.map((error) => <li key={error}>{error}</li>)}</ul></div>}
+      {feedback && <div className="alert success" role="status">{feedback}</div>}
+      <form id="booking-form" onSubmit={submitOrder} noValidate>
+        <section className="booking-section">
+          <div className="section-heading"><span>A</span><div><h3>Customer Details</h3><p>Search an existing customer or enter a new record.</p></div></div>
+          <div className="customer-search"><Search size={18} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, mobile, customer ID, slip or bill number" />{search && customerResults.length === 0 && <span className="search-empty">No customer found</span>}</div>
+          {search && customerResults.length > 0 && <div className="search-results">{customerResults.map((customer) => <button type="button" key={customer.id} onClick={() => selectCustomer(customer.id)}><div className="initial-avatar">{customer.firstName.charAt(0)}</div><div><strong>{customer.firstName} {customer.surname}</strong><span>Customer #{customer.serialNumber} · {customer.mobile}</span></div></button>)}</div>}
+          <div className="form-grid three">
+            <label>First Name <b>*</b><input value={resolvedFirstName} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setFirstName(e.target.value) }} placeholder="First name" /></label>
+            <label>Surname <b>*</b><input value={resolvedSurname} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setSurname(e.target.value) }} placeholder="Surname" /></label>
+            <label>Mobile Number <b>*</b><input inputMode="numeric" value={resolvedMobile} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setMobile(e.target.value.replace(/\D/g, '').slice(0, 10)) }} placeholder="10-digit mobile number" /></label>
+          </div>
+          <label className="wide-field">Address<input value={resolvedAddress} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setAddress(e.target.value) }} placeholder="Address (optional)" /></label>
+        </section>
+
+        <section className="booking-section">
+          <div className="section-heading"><span>B</span><div><h3>Booking Details</h3><p>Delivery and cutting dates are calculated automatically.</p></div></div>
+          <div className="form-grid four">
+            <label>Order Slip Number<input value="Assigned when saved" readOnly /></label>
+            <label>Booking Date<input type="date" value={bookingDate} onChange={(e) => { setBookingDate(e.target.value); setDeliveryDate(e.target.value ? addDays(e.target.value, settings.defaultDeliveryDays) : '') }} /></label>
+            <label>Delivery Date<input type="date" disabled={!urgent} value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} /></label>
+            <label>Trial Date<input type="date" value={trialDate} onChange={(e) => setTrialDate(e.target.value)} /></label>
+            <label>Cutting Date<input type="date" value={cuttingDate} readOnly /></label>
+            <label className="remember"><input type="checkbox" checked={urgent} onChange={(e) => { setUrgent(e.target.checked); if (!e.target.checked) setDeliveryDate(bookingDate ? addDays(bookingDate, settings.defaultDeliveryDays) : '') }} /> Urgent delivery (manual date)</label>
+          </div>
+        </section>
+
+        <section className="booking-section">
+          <div className="section-heading"><span>C</span><div><h3>Select Garments</h3><p>Choose one or multiple garment types.</p></div></div>
+          <div className="garment-grid">{GARMENTS.map((type) => {
+            const active = selected.some((item) => item.garmentTypeId === type.id)
+            return <button type="button" key={type.id} className={`garment-card ${active ? 'selected' : ''}`} onClick={() => toggleGarment(type.id)}>
+              {active && <span className="garment-check"><Check size={13} /></span>}<GarmentIllustration id={type.id} /><strong>{type.name}</strong>
+            </button>
+          })}</div>
+          {selected.length > 0 && <button type="button" className="secondary add-garment-button" onClick={() => setSelected([...selected, ({...makeGarment(selected[selected.length - 1].garmentTypeId), unit: settings.measurementUnit})])}><Plus size={16} />Add Another Garment</button>}
+        </section>
+
+        {selected.length > 0 && <section className="booking-section">
+          <div className="section-heading"><span>D</span><div><h3>Garment Measurements</h3><p>Independent measurements for each selected garment.</p></div></div>
+          <div className="measurement-list">{selected.map((garment) => (
+            <article className="measurement-card" key={garment.id}>
+              <div className="measurement-header"><div className="measurement-title"><GarmentIllustration id={garment.garmentTypeId} /><div><strong>{garment.garmentTypeId === 'other' && garment.customName ? garment.customName : garment.name}</strong><span>{garment.unit} · {garment.mode} measurement</span></div></div><button type="button" className="icon-button" onClick={() => updateGarment(garment.id, { expanded: !garment.expanded })} aria-label={garment.expanded ? 'Collapse garment' : 'Expand garment'}>{garment.expanded ? <ChevronUp /> : <ChevronDown />}</button></div>
+              {garment.expanded && <div className="measurement-body">
+                {garment.garmentTypeId === 'other' && <label className="wide-field">Custom garment name<input value={garment.customName} onChange={(e) => updateGarment(garment.id, { customName: e.target.value })} placeholder="Enter garment name" /></label>}
+                {customerId && <label className="wide-field">Use a saved measurement version<select value={garment.measurementVersionId} onChange={(e) => {
+                  const version = measurementVersions.find((item) => item.id === e.target.value)
+                  updateGarment(garment.id, version ? {
+                    measurementVersionId: version.id,
+                    mode: version.mode,
+                    unit: version.unit,
+                    fields: version.fields.map((field) => ({ ...field })),
+                  } : { measurementVersionId: '' })
+                }}><option value="">Enter a new measurement</option>{measurementVersions.filter((version) => version.customerId === customerId && version.garmentTypeId === garment.garmentTypeId).map((version) => <option key={version.id} value={version.id}>Version {version.versionNumber} · {version.createdAt}</option>)}</select></label>}
+                <div className="form-grid four">
+                  <label>Quantity<input type="number" min="1" step="1" value={garment.quantity} onChange={(e) => updateGarment(garment.id, { quantity: Number(e.target.value) })} /></label>
+                  <label>Measurement Type<select value={garment.mode} onChange={(e) => updateGarment(garment.id, { mode: e.target.value as MeasurementMode })}><option>Normal</option><option>Sample</option></select></label>
+                  <label>Measurement Unit<select value={garment.unit} onChange={(e) => updateGarment(garment.id, { unit: e.target.value as MeasurementUnit })}><option>Inches</option><option>Centimeters</option></select></label>
+                  <label>Stitching Charge (₹)<input type="number" min="0" step="0.01" value={garment.charge} onChange={(e) => updateGarment(garment.id, { charge: Math.round(Number(e.target.value) * 100) / 100 })} /></label>
+                </div>
+                {(garment.garmentTypeId === 'kurta' || garment.garmentTypeId === 'pathani') && <fieldset className="button-options"><legend>{garment.garmentTypeId === 'kurta' ? 'Button Option' : 'Button Option'}</legend>{(garment.garmentTypeId === 'kurta' ? ['Normal Button','Fancy Button'] : ['Normal Button','Clip Button']).map((option) => <button type="button" key={option} className={garment.buttonOption === option ? 'option active' : 'option'} onClick={() => updateGarment(garment.id, { buttonOption: option as DraftGarment['buttonOption'] })}>{option}</button>)}</fieldset>}
+                <fieldset className="fitting-options"><legend>Fitting Preference</legend>{(['Slim Fit','Medium Fit','Loose Fit'] as Fitting[]).map((fit) => <button type="button" key={fit} className={garment.fitting === fit ? 'option active' : 'option'} onClick={() => updateGarment(garment.id, { fitting: fit })}>{fit}</button>)}</fieldset>
+                <fieldset className="fitting-options"><legend>Garment Customizations</legend><label className="remember"><input type="checkbox" checked={garment.makkhi} onChange={(e) => updateGarment(garment.id, { makkhi: e.target.checked })} /> Makkhi</label><label className="remember"><input type="checkbox" checked={garment.embroidery} onChange={(e) => updateGarment(garment.id, { embroidery: e.target.checked })} /> Embroidery</label></fieldset>
+                {garment.mode === 'Sample' && garment.garmentTypeId === 'kurta' ? <><KurtaDiagram /><p className="diagram-note">Diagram positions and tailoring terminology require client verification before production use.</p></> : null}
+                <div className="measurement-fields">{garment.fields.map((field, index) => <label key={field.key}>{field.label}<div className="unit-input"><input type="number" step="0.1" min="0" value={field.value} onChange={(e) => { const fields = [...garment.fields]; fields[index] = { ...field, value: e.target.value === '' ? '' : Number(e.target.value) }; updateGarment(garment.id, { fields }) }} /><span>{garment.unit === 'Inches' ? 'in' : 'cm'}</span></div></label>)}</div>
+                <label className="wide-field">Description / Special Instructions<textarea rows={3} value={garment.instructions} onChange={(e) => updateGarment(garment.id, { instructions: e.target.value })} placeholder="Collar, pockets, sleeve changes, or other requirements" /></label>
+                <label className="wide-field">Additional Customization Notes<textarea rows={2} value={garment.customizationNotes} onChange={(e) => updateGarment(garment.id, { customizationNotes: e.target.value })} placeholder="Makkhi or embroidery placement and details" /></label>
+                <button type="button" className="remove-button" onClick={() => setSelected(selected.filter((item) => item.id !== garment.id))}><Trash2 size={16} />Remove Garment</button>
+              </div>}
+            </article>
+          ))}</div>
+        </section>}
+
+        <section className="booking-section">
+          <div className="section-heading"><span>E</span><div><h3>Billing & Payment</h3><p>All amounts are in Indian Rupees.</p></div></div>
+          <div className="billing-layout">
+            <div className="order-summary">{selected.map((garment) => <div className="summary-line" key={garment.id}><div><strong>{garment.garmentTypeId === 'other' && garment.customName ? garment.customName : garment.name}</strong><span>Qty {garment.quantity} × ₹{garment.charge.toLocaleString('en-IN')}</span></div><strong>₹{(Math.round((garment.charge + Number.EPSILON) * 100) * garment.quantity / 100).toLocaleString('en-IN')}</strong></div>)}{selected.length === 0 && <div className="empty-inline">No garments selected.</div>}</div>
+            <div className="payment-summary"><div><span>Subtotal</span><strong>₹{total.toLocaleString('en-IN')}</strong></div><label>Discount<div className="currency-input"><span>₹</span><input type="number" min="0" max={total} step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value === '' ? '' : Math.round(Number(e.target.value) * 100) / 100)} /></div></label><div><span>Total After Discount</span><strong>₹{netTotal.toLocaleString('en-IN')}</strong></div><label>Advance Payment<div className="currency-input"><span>₹</span><input type="number" min="0" max={netTotal} step="0.01" value={advance} onChange={(e) => setAdvance(e.target.value === '' ? '' : Math.round(Number(e.target.value) * 100) / 100)} /></div></label><div><span>Remaining Balance</span><strong>₹{balance.toLocaleString('en-IN')}</strong></div><div><span>Payment Status</span><span className={`status ${paymentStatus === 'Paid' ? 'green' : paymentStatus === 'Partial' ? 'amber' : 'gray'}`}>{paymentStatus}</span></div></div>
+          </div>
+        </section>
+        <div className="booking-actions"><button type="button" className="secondary" onClick={() => void saveMeasurementDrafts()} disabled={submitting}><Save size={17} />Save Measurements</button><button type="button" className="secondary" onClick={() => setFeedback('Select a new measurement set and save it to create a new historical version.')}><User size={17} />Update Measurements</button><button type="button" className="secondary" onClick={() => navigate('/orders')}>Cancel</button><button type="submit" className="primary" disabled={submitting}><Save size={17} />{submitting ? 'Saving…' : 'Save Complete Order'}</button></div>
+      </form>
+    </div>
+  )
+}

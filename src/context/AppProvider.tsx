@@ -131,8 +131,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   ) => {
     if (!shopId) throw new Error('No active shop is available for this account.')
     await updateBookingRecord(shopId, orderId, changes)
-    await reload()
-  }, [shopId, reload])
+    setBusinessData(current => {
+      if (!current || current.shopId !== shopId) return current
+
+      return {
+        ...current,
+        orders: current.orders.map(order =>
+          order.id === orderId
+            ? { ...order, ...changes }
+            : order
+        ),
+      }
+    })
+  }, [shopId])
 
   const updateCuttingStatus = useCallback(async (
     orderId: string,
@@ -145,8 +156,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
       throw new Error('Cutting task was not found.')
     }
     await updateCuttingStatusRecord(shopId, garmentId, status)
-    await reload()
-  }, [shopId, orders, reload])
+    setBusinessData(current => {
+      if (!current || current.shopId !== shopId) return current
+
+      return {
+        ...current,
+        orders: current.orders.map(order =>
+          order.id === orderId
+            ? {
+                ...order,
+                garments: order.garments.map(garment =>
+                  garment.id === garmentId
+                    ? { ...garment, cuttingStatus: status }
+                    : garment
+                ),
+              }
+            : order
+        ),
+      }
+    })
+  }, [shopId, orders])
 
   const saveShopSettings = useCallback(async (nextSettings: ShopSettings) => {
     if (!shopId) throw new Error('No active shop is available for this account.')

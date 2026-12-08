@@ -1,4 +1,6 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useGarmentCategories } from '../config/useGarmentCategories'
+import type { GarmentType } from '../types'
+import { useDeferredValue, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { Check, ChevronDown, ChevronUp, Plus, Search, Trash2, Save, User } from 'lucide-react'
 import { useApp } from '../context/appContext'
@@ -28,8 +30,9 @@ interface DraftGarment {
   customName: string
 }
 
-function makeGarment(typeId: string): DraftGarment {
-  const type = GARMENTS.find((item) => item.id === typeId)!
+function makeGarment(typeId: string, categories: GarmentType[]): DraftGarment {
+  const type = categories.find((item) => item.id === typeId)
+  if (!type) throw new Error('Garment category is unavailable.')
   return {
     id: `g-${crypto.randomUUID()}`,
     garmentTypeId: type.id,
@@ -133,6 +136,12 @@ function KurtaDiagram() {
 
 export default function Booking() {
   const {
+    garments: activeGarments,
+    loading: garmentsLoading,
+    error: garmentsError
+  } = useGarmentCategories()
+
+  const {
     customers,
     orders,
     measurementVersions,
@@ -166,7 +175,7 @@ export default function Booking() {
     if (savedVersion) return [makeDraftFromVersion(savedVersion)]
     if (!customerId || params.get('reuse') !== '1') return []
     const previous = [...orders]
-      .filter((order) => order.customerId === customerId)
+      .filter((order) => order.customerId === customerId && (!params.get('order') || order.id === params.get('order')))
       .sort((a, b) => b.bookingDate.localeCompare(a.bookingDate))[0]
     return previous?.garments.map(reuseGarment) ?? []
   })
@@ -175,23 +184,43 @@ export default function Booking() {
   const [errors, setErrors] = useState<string[]>([])
   const [feedback, setFeedback] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const submissionLock = useRef(false)
   const idempotencyKey = useRef<string | null>(null)
   const idempotencyFingerprint = useRef('')
-  const cuttingDate = addDays(deliveryDate, -settings.defaultCuttingDays)
+  const cuttingDate = deliveryDate ? addDays(deliveryDate, -settings.defaultCuttingDays) : ''
+
+  const deferredSearch = useDeferredValue(search)
+
+  const customerSearchIndex = useMemo(() => {
+    const ordersByCustomer = new Map<string, string[]>()
+
+    for (const order of orders) {
+      const values = ordersByCustomer.get(order.customerId) ?? []
+      values.push(order.slipNumber, order.billBookNumber)
+      ordersByCustomer.set(order.customerId, values)
+    }
+
+    return customers.map(customer => ({
+      customer,
+      searchable: [
+        customer.firstName,
+        customer.surname,
+        customer.mobile,
+        String(customer.serialNumber),
+        customer.id,
+        ...(ordersByCustomer.get(customer.id) ?? []),
+      ].join(' ').toLowerCase(),
+    }))
+  }, [customers, orders])
 
   const customerResults = useMemo(() => {
-    if (!search.trim()) return []
-    const term = search.toLowerCase()
-    return customers.filter((customer) => {
-      const customerOrders = orders.filter((order) => order.customerId === customer.id)
-      const searchable = [
-        customer.firstName, customer.surname, customer.mobile, String(customer.serialNumber),
-        customer.id,
-        ...customerOrders.flatMap((order) => [order.slipNumber, order.billBookNumber]),
-      ].join(' ').toLowerCase()
-      return searchable.includes(term)
-    })
-  }, [search, customers, orders])
+    const term = deferredSearch.trim().toLowerCase()
+    if (!term) return []
+
+    return customerSearchIndex
+      .filter(entry => entry.searchable.includes(term))
+      .map(entry => entry.customer)
+  }, [deferredSearch, customerSearchIndex])
 
   const total = selected.reduce((sum, garment) => (
     sum + Math.round((garment.charge + Number.EPSILON) * 100) * garment.quantity
@@ -203,6 +232,11 @@ export default function Booking() {
   const paymentStatus = netTotal === 0 ? 'Paid' : balance === 0 ? 'Paid' : advanceNumber > 0 ? 'Partial' : 'Pending'
 
   function selectCustomer(id: string) {
+    if (id !== customerId) {
+      setSelected([])
+      setFeedback('')
+      setErrors([])
+    }
     setCustomerId(id)
     setSearch('')
   }
@@ -210,14 +244,26 @@ export default function Booking() {
   function toggleGarment(typeId: string) {
     const existing = selected.find((item) => item.garmentTypeId === typeId)
     if (existing) setSelected(selected.filter((item) => item.id !== existing.id))
-    else setSelected([...selected, makeGarment(typeId)])
+    else setSelected([...selected, ({...makeGarment(typeId, activeGarments), unit: settings.measurementUnit})])
   }
 
   function updateGarment(id: string, patch: Partial<DraftGarment>) {
-    setSelected(selected.map((item) => item.id === id ? { ...item, ...patch } : item))
+    setSelected(current => current.map(item => {
+      if (item.id !== id) return item
+      const changed = patch.fields !== undefined ||
+        patch.unit !== undefined ||
+        patch.mode !== undefined ||
+        patch.customName !== undefined
+      return {
+        ...item,
+        ...(changed ? { measurementVersionId: '' } : {}),
+        ...patch,
+      }
+    }))
   }
 
   async function saveMeasurementDrafts() {
+    if (submitting || submissionLock.current) return
     if (!selected.length) {
       setErrors(['Select at least one garment before saving measurements.'])
       return
@@ -259,11 +305,17 @@ export default function Booking() {
 
   async function submitOrder(event: FormEvent) {
     event.preventDefault()
+    if (submissionLock.current || submitting) return
     const issues: string[] = []
     if (!resolvedFirstName.trim()) issues.push('First name is required.')
     if (!resolvedSurname.trim()) issues.push('Surname is required.')
     if (!/^([6-9]\d{9})$/.test(resolvedMobile)) issues.push('Enter a valid 10-digit Indian mobile number.')
+    if (!bookingDate) issues.push('Booking date is required.')
     if (!deliveryDate) issues.push('Delivery date is required.')
+    if (deliveryDate && bookingDate && deliveryDate < bookingDate)
+      issues.push('Delivery cannot be before booking.')
+    if (trialDate && (trialDate < bookingDate || trialDate > deliveryDate))
+      issues.push('Trial date must be between booking and delivery.')
     if (!selected.length) issues.push('Select at least one garment.')
     if (selected.some((item) => !Number.isInteger(item.quantity) || item.quantity < 1)) issues.push('Garment quantity must be a positive whole number.')
     if (selected.some((item) => !Number.isFinite(item.charge) || item.charge < 0)) issues.push('Stitching charges must be valid non-negative amounts.')
@@ -308,6 +360,7 @@ export default function Booking() {
         idempotencyKey.current = crypto.randomUUID()
         idempotencyFingerprint.current = fingerprint
       }
+      submissionLock.current = true
       const bookingIdempotencyKey = idempotencyKey.current
       const slipNumber = await persistBooking({
         customerId: resolvedCustomerId,
@@ -328,6 +381,7 @@ export default function Booking() {
       idempotencyFingerprint.current = ''
       setFeedback(`Order ${slipNumber} saved successfully.`)
     } catch (saveError) {
+      submissionLock.current = false
       setErrors([saveError instanceof Error ? saveError.message : 'Order could not be saved.'])
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } finally {
@@ -337,7 +391,7 @@ export default function Booking() {
 
   return (
     <div className="page booking-page">
-      <div className="page-heading"><div><span className="eyebrow">Unified booking</span><h2>Create New Order</h2></div><div className="heading-actions"><button type="button" className="secondary" onClick={() => navigate('/orders')}>Cancel</button><button type="submit" form="booking-form" className="primary"><Save size={18} />Save Complete Order</button></div></div>
+      <div className="page-heading"><div><span className="eyebrow">Unified booking</span><h2>Create New Order</h2></div><div className="heading-actions"><button type="button" className="secondary" onClick={() => navigate('/orders')}>Cancel</button><button type="submit" form="booking-form" className="primary" disabled={submitting || feedback.startsWith("Order ")}><Save size={18} />Save Complete Order</button></div></div>
       {errors.length > 0 && <div className="alert error" role="alert"><strong>Please correct the following:</strong><ul>{errors.map((error) => <li key={error}>{error}</li>)}</ul></div>}
       {feedback && <div className="alert success" role="status">{feedback}</div>}
       <form id="booking-form" onSubmit={submitOrder} noValidate>
@@ -357,23 +411,27 @@ export default function Booking() {
           <div className="section-heading"><span>B</span><div><h3>Booking Details</h3><p>Delivery and cutting dates are calculated automatically.</p></div></div>
           <div className="form-grid four">
             <label>Order Slip Number<input value="Assigned when saved" readOnly /></label>
-            <label>Booking Date<input type="date" value={bookingDate} onChange={(e) => { setBookingDate(e.target.value); setDeliveryDate(addDays(e.target.value, settings.defaultDeliveryDays)) }} /></label>
+            <label>Booking Date<input type="date" value={bookingDate} onChange={(e) => { setBookingDate(e.target.value); setDeliveryDate(e.target.value ? addDays(e.target.value, settings.defaultDeliveryDays) : '') }} /></label>
             <label>Delivery Date<input type="date" disabled={!urgent} value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} /></label>
             <label>Trial Date<input type="date" value={trialDate} onChange={(e) => setTrialDate(e.target.value)} /></label>
             <label>Cutting Date<input type="date" value={cuttingDate} readOnly /></label>
-            <label className="remember"><input type="checkbox" checked={urgent} onChange={(e) => { setUrgent(e.target.checked); if (!e.target.checked) setDeliveryDate(addDays(bookingDate, settings.defaultDeliveryDays)) }} /> Urgent delivery (manual date)</label>
+            <label className="remember"><input type="checkbox" checked={urgent} onChange={(e) => { setUrgent(e.target.checked); if (!e.target.checked) setDeliveryDate(bookingDate ? addDays(bookingDate, settings.defaultDeliveryDays) : '') }} /> Urgent delivery (manual date)</label>
           </div>
         </section>
 
         <section className="booking-section">
           <div className="section-heading"><span>C</span><div><h3>Select Garments</h3><p>Choose one or multiple garment types.</p></div></div>
-          <div className="garment-grid">{GARMENTS.map((type) => {
+          <>{garmentsLoading && <p role="status">Loading garments...</p>}
+          {garmentsError && <p role="alert">{garmentsError}</p>}
+          {!garmentsLoading && !garmentsError && activeGarments.length === 0 &&
+            <p>No active garment categories. Configure them in Settings.</p>}
+          </><div className="garment-grid">{activeGarments.map((type) => {
             const active = selected.some((item) => item.garmentTypeId === type.id)
             return <button type="button" key={type.id} className={`garment-card ${active ? 'selected' : ''}`} onClick={() => toggleGarment(type.id)}>
               {active && <span className="garment-check"><Check size={13} /></span>}<GarmentIllustration id={type.id} /><strong>{type.name}</strong>
             </button>
           })}</div>
-          {selected.length > 0 && <button type="button" className="secondary add-garment-button" onClick={() => setSelected([...selected, makeGarment(selected[selected.length - 1].garmentTypeId)])}><Plus size={16} />Add Another Garment</button>}
+          {selected.length > 0 && activeGarments.some(type => type.id === selected[selected.length - 1].garmentTypeId) && <button type="button" className="secondary add-garment-button" onClick={() => setSelected([...selected, ({...makeGarment(selected[selected.length - 1].garmentTypeId, activeGarments), unit: settings.measurementUnit})])}><Plus size={16} />Add Another Garment</button>}
         </section>
 
         {selected.length > 0 && <section className="booking-section">

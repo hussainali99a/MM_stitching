@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Users, ClipboardList, Clock3, AlertTriangle, Scissors, CheckCircle2, IndianRupee, CalendarDays } from 'lucide-react'
 import { useApp } from '../context/appContext'
@@ -9,9 +10,9 @@ export default function Dashboard() {
   const today = kolkataToday()
   const active = orders.filter((order) => !['Delivered', 'Cancelled'].includes(order.status))
   const pending = orders.filter((order) => order.status === 'Pending')
-  const todayDeliveries = orders.filter((order) => order.deliveryDate === today && order.status !== 'Cancelled')
+  const todayDeliveries = orders.filter((order) => order.deliveryDate === today && !['Cancelled', 'Delivered'].includes(order.status))
   const overdueDeliveries = orders.filter((order) => order.deliveryDate < today && !['Delivered', 'Cancelled'].includes(order.status))
-  const allTasks = orders.flatMap((order) => order.garments.map((garment) => ({ order, garment })))
+  const allTasks = active.flatMap((order) => order.garments.map((garment) => ({ order, garment })))
   const todayCutting = allTasks.filter(({ order, garment }) => order.cuttingDate === today && garment.cuttingStatus === 'Pending')
   const overdueCutting = allTasks.filter(({ order, garment }) => order.cuttingDate < today && garment.cuttingStatus === 'Pending' && order.status !== 'Cancelled')
   const ready = orders.filter((order) => order.status === 'Ready')
@@ -31,8 +32,13 @@ export default function Dashboard() {
     { label: 'Payments Collected', value: `₹${revenue.toLocaleString('en-IN')}`, icon: IndianRupee, tone: 'green' },
   ]
 
+  const customersById = useMemo(
+    () => new Map(customers.map(customer => [customer.id, customer])),
+    [customers]
+  )
+
   const customerName = (customerId: string) => {
-    const customer = customers.find((item) => item.id === customerId)
+    const customer = customersById.get(customerId)
     return customer ? `${customer.firstName} ${customer.surname}` : 'Unknown'
   }
 
@@ -78,7 +84,7 @@ export default function Dashboard() {
 
         <section className="panel">
           <div className="panel-header"><div><span className="eyebrow">Next 7 days</span><h3>Upcoming Deliveries</h3></div></div>
-          {orders.filter((order) => order.deliveryDate >= today && order.deliveryDate <= addDays(today, 7) && order.status !== 'Cancelled').slice(0, 4).map((order) => (
+          {orders.filter((order) => order.deliveryDate >= today && order.deliveryDate <= addDays(today, 7) && !['Cancelled', 'Delivered'].includes(order.status)).slice(0, 4).map((order) => (
             <div className="list-row" key={order.id}><div className="date-box"><strong>{order.deliveryDate.slice(-2)}</strong><span>{formatDate(order.deliveryDate).split(' ')[1]}</span></div><div className="list-main"><strong>{customerName(order.customerId)}</strong><span>{order.slipNumber}</span></div></div>
           ))}
         </section>

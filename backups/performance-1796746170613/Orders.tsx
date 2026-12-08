@@ -1,0 +1,116 @@
+import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { Search, Eye, MessageCircle, CalendarDays, IndianRupee, Printer, X } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { useApp } from '../context/appContext'
+import { formatDate, kolkataToday } from '../utils/dates'
+import type { OrderStatus } from '../types'
+
+export default function Orders() {
+  const { customers, orders, settings, updateOrder, recordPayment } = useApp()
+  const [params] = useSearchParams()
+  const [query, setQuery] = useState(params.get('slip') || '')
+  const [status, setStatus] = useState('All')
+  const [deliveryDate, setDeliveryDate] = useState('')
+  const [preview, setPreview] = useState('')
+  const [saveError, setSaveError] = useState('')
+  const [paymentOrderId, setPaymentOrderId] = useState('')
+  const [paymentAmount, setPaymentAmount] = useState<number | ''>('')
+  const [paymentMethod, setPaymentMethod] = useState('Cash')
+  const [paymentReference, setPaymentReference] = useState('')
+  const [paymentError, setPaymentError] = useState('')
+  const [savingPayment, setSavingPayment] = useState(false)
+  const [receiptOrderId, setReceiptOrderId] = useState('')
+  const paymentIdempotencyKey = useRef<string | null>(null)
+  const filtered = useMemo(() => orders.filter((order) => {
+    const customer = customers.find((item) => item.id === order.customerId)
+    const searchable = `${customer?.firstName || ''} ${customer?.surname || ''} ${customer?.mobile || ''} ${customer?.id || ''} ${customer?.serialNumber || ''} ${order.slipNumber} ${order.billBookNumber}`.toLowerCase()
+    return (!query || searchable.includes(query.toLowerCase())) && (status === 'All' || order.status === status) && (!deliveryDate || order.deliveryDate === deliveryDate)
+  }), [orders, customers, query, status, deliveryDate])
+
+  async function saveOrder(orderId: string, patch: Partial<(typeof orders)[number]>) {
+    setSaveError('')
+    try {
+      await updateOrder(orderId, patch)
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Order update failed.')
+    }
+  }
+
+  const paymentOrder = orders.find((order) => order.id === paymentOrderId)
+  const receiptOrder = orders.find((order) => order.id === receiptOrderId)
+
+  function openPayment(orderId: string) {
+    const order = orders.find((item) => item.id === orderId)
+    if (!order?.invoiceId) return
+    setPaymentOrderId(orderId)
+    setPaymentAmount(order.payment.balance)
+    setPaymentMethod('Cash')
+    setPaymentReference('')
+    setPaymentError('')
+    paymentIdempotencyKey.current = crypto.randomUUID()
+  }
+
+  async function submitPayment(event: FormEvent) {
+    event.preventDefault()
+    if (!paymentOrder || !paymentOrder.invoiceId) return
+    const amount = typeof paymentAmount === 'number' ? Math.round(paymentAmount * 100) / 100 : 0
+    if (!Number.isFinite(amount) || amount <= 0 || amount > paymentOrder.payment.balance) {
+      setPaymentError('Enter an amount above ₹0 and no greater than the outstanding balance.')
+      return
+    }
+    setSavingPayment(true)
+    setPaymentError('')
+    try {
+      paymentIdempotencyKey.current ??= crypto.randomUUID()
+      await recordPayment(
+        paymentOrder.invoiceId,
+        amount,
+        paymentMethod,
+        paymentReference.trim(),
+        paymentIdempotencyKey.current,
+      )
+      setPaymentOrderId('')
+      paymentIdempotencyKey.current = null
+    } catch (error) {
+      setPaymentError(error instanceof Error ? error.message : 'Payment could not be recorded.')
+    } finally {
+      setSavingPayment(false)
+    }
+  }
+
+  return (
+    <div className="page">
+      <div className="page-heading"><div><span className="eyebrow">Order register</span><h2>Orders</h2></div></div>
+      <section className="panel">
+        {saveError && <div className="alert error" role="alert">{saveError}</div>}
+        <div className="filter-row"><div className="search-box"><Search size={18} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Customer, mobile, slip or bill number" /></div><select value={status} onChange={(e) => setStatus(e.target.value)}><option>All</option>{['Pending','In Progress','Ready','Delivered','Cancelled'].map((item) => <option key={item}>{item}</option>)}</select><div className="date-filter"><CalendarDays size={17} /><input type="date" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} /></div></div>
+        <div className="table-wrap"><table><thead><tr><th>Slip / Bill</th><th>Customer</th><th>Garments</th><th>Booking</th><th>Trial</th><th>Delivery</th><th>Cutting</th><th>Status</th><th>Total / Balance</th><th>Actions</th></tr></thead><tbody>{filtered.map((order) => {
+          const customer = customers.find((item) => item.id === order.customerId)!
+          return <tr key={order.id}><td><strong>{order.slipNumber}</strong><span className="cell-sub">Bill {order.billBookNumber || '—'}</span></td><td><strong>{customer?.firstName} {customer?.surname}</strong><span className="cell-sub">{customer?.mobile}</span></td><td>{order.garments.map((garment) => garment.name).join(', ')}</td><td>{formatDate(order.bookingDate)}</td><td><input className="table-date" type="date" value={order.trialDate ?? ''} onChange={(e) => void saveOrder(order.id, { trialDate: e.target.value || null })} /></td><td><input className="table-date" type="date" value={order.deliveryDate} onChange={(e) => { const next = e.target.value; if (!next || next < order.bookingDate || (order.trialDate && next < order.trialDate)) { setSaveError('Enter a valid delivery date.'); return } const date = new Date(`${next}T00:00:00Z`); date.setUTCDate(date.getUTCDate() - settings.defaultCuttingDays); void saveOrder(order.id, { deliveryDate: next, cuttingDate: date.toISOString().slice(0, 10) }) }} /></td><td><span className={`status ${order.garments.every((g) => g.cuttingStatus === 'Completed') ? 'green' : order.cuttingDate < kolkataToday() ? 'red' : 'amber'}`}>{order.garments.every((g) => g.cuttingStatus === 'Completed') ? 'Completed' : 'Pending'}</span></td><td><select className="status-select" value={order.status} onChange={(e) => void saveOrder(order.id, { status: e.target.value as OrderStatus })}>{['Pending','In Progress','Ready','Delivered','Cancelled'].map((item) => <option key={item}>{item}</option>)}</select></td><td><strong>₹{order.payment.total.toLocaleString('en-IN')}</strong><span className="cell-sub">Due ₹{order.payment.balance.toLocaleString('en-IN')}</span></td><td><div className="action-buttons"><button className="icon-button" title="View details" onClick={() => setPreview(`${order.slipNumber} · Bill ${order.billBookNumber}\n${customer?.firstName} ${customer?.surname}\n${order.garments.map((g) => `${g.name}: ${g.quantity} × ₹${g.charge}, ${g.fitting}, ${g.instructions || 'No special instructions'}\nMeasurements: ${g.fields.map((f) => `${f.label} ${f.value}${g.unit === 'Inches' ? ' in' : ' cm'}`).join(', ')}`).join('\n')}\nTotal ₹${order.payment.total}, Discount ₹${order.payment.discount}, Advance ₹${order.payment.advance}, Balance ₹${order.payment.balance}\nPayment history:\n${order.payment.history.map((payment) => `${payment.method} ₹${payment.amount} ${payment.reference}`).join('\n')}`)}><Eye size={16} /></button><button className="icon-button" title="WhatsApp preview" onClick={() => setPreview(`Assalam-o-Alaikum ${customer?.firstName}, your order ${order.slipNumber} is ${order.status.toLowerCase()}. Delivery date: ${formatDate(order.deliveryDate)}. Thank you — M.M Stitching.`)}><MessageCircle size={16} /></button>{order.payment.balance > 0 && <button className="icon-button" title="Record payment" onClick={() => openPayment(order.id)}><IndianRupee size={16} /></button>}<button className="icon-button" title="Print receipt" onClick={() => setReceiptOrderId(order.id)}><Printer size={16} /></button></div></td></tr>
+        })}</tbody></table></div>
+        {filtered.length === 0 && <div className="empty-state"><Search size={28} /><h3>No orders found</h3></div>}
+      </section>
+      {preview && <div className="modal-backdrop" onClick={() => setPreview('')}><div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}><div className="modal-header"><h3>Order / WhatsApp Preview</h3><button className="icon-button" onClick={() => setPreview('')}>×</button></div><pre>{preview}</pre><div className="modal-actions"><button className="secondary" onClick={() => setPreview('')}>Close</button></div></div></div>}
+      {paymentOrder && <div className="modal-backdrop" onClick={() => setPaymentOrderId('')}><form className="modal" role="dialog" aria-modal="true" aria-labelledby="payment-title" onSubmit={(event) => void submitPayment(event)} onClick={(event) => event.stopPropagation()}>
+        <div className="modal-header"><h3 id="payment-title">Record Payment · {paymentOrder.slipNumber}</h3><button className="icon-button" type="button" onClick={() => setPaymentOrderId('')} aria-label="Close payment form"><X size={18} /></button></div>
+        <p>Outstanding balance: ₹{paymentOrder.payment.balance.toLocaleString('en-IN')}</p>
+        {paymentError && <div className="alert error" role="alert">{paymentError}</div>}
+        <label>Amount<div className="currency-input"><span>₹</span><input type="number" min="0.01" max={paymentOrder.payment.balance} step="0.01" value={paymentAmount} onChange={(event) => { paymentIdempotencyKey.current = crypto.randomUUID(); setPaymentAmount(event.target.value === '' ? '' : Number(event.target.value)) }} required /></div></label>
+        <label>Payment method<select value={paymentMethod} onChange={(event) => { paymentIdempotencyKey.current = crypto.randomUUID(); setPaymentMethod(event.target.value) }}><option>Cash</option><option>UPI</option><option>Card</option><option>Bank Transfer</option></select></label>
+        <label>Reference (optional)<input value={paymentReference} onChange={(event) => { paymentIdempotencyKey.current = crypto.randomUUID(); setPaymentReference(event.target.value) }} /></label>
+        <div className="modal-actions"><button className="secondary" type="button" onClick={() => setPaymentOrderId('')}>Cancel</button><button className="primary" type="submit" disabled={savingPayment}><IndianRupee size={16} />{savingPayment ? 'Saving…' : 'Save Payment'}</button></div>
+      </form></div>}
+      {receiptOrder && <div className="modal-backdrop" onClick={() => setReceiptOrderId('')}><div className="modal receipt-print" role="dialog" aria-modal="true" aria-labelledby="receipt-title" onClick={(event) => event.stopPropagation()}>
+        <div className="modal-header receipt-actions"><h3 id="receipt-title">M.M Stitching · Receipt</h3><button className="icon-button" onClick={() => setReceiptOrderId('')} aria-label="Close receipt"><X size={18} /></button></div>
+        <p><strong>Slip:</strong> {receiptOrder.slipNumber} · <strong>Bill:</strong> {receiptOrder.billBookNumber}</p>
+        <p><strong>Customer:</strong> {customers.find((item) => item.id === receiptOrder.customerId)?.firstName} {customers.find((item) => item.id === receiptOrder.customerId)?.surname}</p>
+        <p><strong>Date:</strong> {formatDate(kolkataToday())} · <strong>Delivery:</strong> {formatDate(receiptOrder.deliveryDate)}</p>
+        <div className="table-wrap"><table><thead><tr><th>Garment</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>{receiptOrder.garments.map((garment) => <tr key={garment.id}><td>{garment.name}</td><td>{garment.quantity}</td><td>₹{garment.charge.toFixed(2)}</td><td>₹{(garment.quantity * garment.charge).toFixed(2)}</td></tr>)}</tbody></table></div>
+        <p><strong>Subtotal:</strong> ₹{(receiptOrder.payment.total + receiptOrder.payment.discount).toFixed(2)} · <strong>Discount:</strong> ₹{receiptOrder.payment.discount.toFixed(2)} · <strong>Total:</strong> ₹{receiptOrder.payment.total.toFixed(2)}</p>
+        <p><strong>Paid:</strong> ₹{receiptOrder.payment.advance.toFixed(2)} · <strong>Balance:</strong> ₹{receiptOrder.payment.balance.toFixed(2)}</p>
+        <h4>Payment history</h4>{receiptOrder.payment.history.map((payment) => <p key={payment.id}>{formatDate(payment.receivedAt.slice(0, 10))} · {payment.method} · ₹{payment.amount.toFixed(2)}{payment.reference ? ` · ${payment.reference}` : ''}</p>)}
+        <div className="modal-actions receipt-actions"><button className="secondary" onClick={() => setReceiptOrderId('')}>Close</button><button className="primary" onClick={() => window.print()}><Printer size={16} />Print / Save PDF</button></div>
+      </div></div>}
+    </div>
+  )
+}

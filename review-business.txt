@@ -1,0 +1,902 @@
+﻿
+========== src\pages\Customers.tsx ==========
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Eye, Pencil, Plus, Search } from 'lucide-react'
+import { useApp } from '../context/appContext'
+import { formatDate } from '../utils/dates'
+
+export default function Customers() {
+  const { customers, orders } = useApp()
+  const [query, setQuery] = useState('')
+  const [field, setField] = useState('All')
+  const navigate = useNavigate()
+  const filtered = useMemo(() => customers.filter((customer) => {
+    const term = query.trim().toLowerCase()
+    if (!term) return true
+    if (field === 'First Name') return customer.firstName.toLowerCase().includes(term)
+    if (field === 'Surname') return customer.surname.toLowerCase().includes(term)
+    if (field === 'Mobile') return customer.mobile.includes(term)
+    if (field === 'Customer ID') return customer.id.toLowerCase().includes(term)
+    if (field === 'Serial Number') return String(customer.serialNumber).includes(term)
+    const customerOrders = orders.filter((order) => order.customerId === customer.id)
+    const bookingNumbers = customerOrders.flatMap((order) => [order.slipNumber, order.billBookNumber]).join(' ')
+    if (field === 'Slip / Bill Number') return bookingNumbers.toLowerCase().includes(term)
+    return `${customer.firstName} ${customer.surname} ${customer.mobile} ${customer.id} ${customer.serialNumber} ${bookingNumbers}`.toLowerCase().includes(term)
+  }), [customers, orders, query, field])
+
+  return (
+    <div className="page">
+      <div className="page-heading"><div><span className="eyebrow">Customer directory</span><h2>Old Customers</h2></div><button className="primary" onClick={() => navigate('/booking')}><Plus size={18} />New Booking</button></div>
+      <section className="panel">
+        <div className="filter-row"><div className="search-box"><Search size={18} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, mobile, customer ID, serial, slip or bill" /></div><select value={field} onChange={(e) => setField(e.target.value)}><option>All</option><option>First Name</option><option>Surname</option><option>Mobile</option><option>Customer ID</option><option>Serial Number</option><option>Slip / Bill Number</option></select></div>
+        <div className="table-wrap"><table><thead><tr><th>Customer</th><th>Mobile</th><th>Total Orders</th><th>Latest Booking</th><th>Upcoming Delivery</th><th>Actions</th></tr></thead><tbody>{filtered.map((customer) => {
+          const customerOrders = orders.filter((order) => order.customerId === customer.id)
+          const latest = [...customerOrders].sort((a, b) => b.bookingDate.localeCompare(a.bookingDate))[0]
+          const upcoming = [...customerOrders].filter((order) => order.status !== 'Delivered' && order.status !== 'Cancelled').sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate))[0]
+          return <tr key={customer.id}><td><div className="customer-cell"><div className="initial-avatar">{customer.firstName.charAt(0)}</div><div><strong>{customer.firstName} {customer.surname}</strong><span className="cell-sub">Customer #{customer.serialNumber}</span></div></div></td><td>{customer.mobile}</td><td>{customerOrders.length}</td><td>{latest ? formatDate(latest.bookingDate) : 'â€”'}</td><td>{upcoming ? formatDate(upcoming.deliveryDate) : 'â€”'}</td><td><div className="action-buttons"><button className="icon-button" title="View" onClick={() => navigate(`/customers/${customer.id}`)}><Eye size={16} /></button><button className="icon-button" title="Edit" onClick={() => navigate(`/customers/${customer.id}`)}><Pencil size={16} /></button><button className="text-button" onClick={() => navigate(`/booking?customer=${customer.id}`)}>New Booking</button></div></td></tr>
+        })}</tbody></table></div>
+        {filtered.length === 0 && <div className="empty-state"><Search size={28} /><h3>No customers found</h3><p>Try a different name or mobile number.</p></div>}
+      </section>
+    </div>
+  )
+}
+
+========== src\pages\CustomerProfile.tsx ==========
+import { useState, type FormEvent } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { ArrowLeft, Eye, Pencil, Plus, RotateCcw, Save, X } from 'lucide-react'
+import { useApp } from '../context/appContext'
+import { formatDate } from '../utils/dates'
+import type { CustomerUpdate } from '../services/businessData'
+
+export default function CustomerProfile() {
+  const { customerId } = useParams()
+  const navigate = useNavigate()
+  const { customers, orders, measurementVersions, updateCustomer } = useApp()
+  const [editing, setEditing] = useState(false)
+  const [form, setForm] = useState<CustomerUpdate>({ firstName: '', surname: '', mobile: '', address: '' })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const customer = customers.find((item) => item.id === customerId)
+
+  if (!customer) return <div className="page"><div className="empty-state"><h3>Customer not found</h3><button className="secondary" onClick={() => navigate('/customers')}>Back to customers</button></div></div>
+
+  const currentCustomer = customer
+  const customerOrders = orders.filter((order) => order.customerId === currentCustomer.id)
+  const customerVersions = measurementVersions.filter((version) => version.customerId === currentCustomer.id)
+
+  function startEditing() {
+    setForm({
+      firstName: currentCustomer.firstName,
+      surname: currentCustomer.surname,
+      mobile: currentCustomer.mobile,
+      address: currentCustomer.address ?? '',
+    })
+    setError('')
+    setEditing(true)
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (!form.firstName.trim() || !form.surname.trim() || !/^([6-9]\d{9})$/.test(form.mobile)) {
+      setError('Enter a first name, surname and valid 10-digit Indian mobile number.')
+      return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      await updateCustomer(currentCustomer.id, form)
+      setEditing(false)
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Customer could not be updated.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="page">
+      <button className="back-button" onClick={() => navigate('/customers')}><ArrowLeft size={17} />Back to Customers</button>
+      <section className="profile-header">
+        <div className="profile-avatar">{currentCustomer.firstName.charAt(0)}{currentCustomer.surname.charAt(0)}</div>
+        <div><h2>{currentCustomer.firstName} {currentCustomer.surname}</h2><p>Customer #{currentCustomer.serialNumber} Â· {currentCustomer.mobile} Â· {currentCustomer.address || 'Address not recorded'}</p></div>
+        <div className="heading-actions"><button className="secondary" onClick={startEditing}><Pencil size={17} />Edit Customer</button><button className="primary" onClick={() => navigate(`/booking?customer=${currentCustomer.id}`)}><Plus size={17} />Create New Booking</button></div>
+      </section>
+      <div className="profile-stats">
+        <div><span>Total Orders</span><strong>{customerOrders.length}</strong></div>
+        <div><span>Total Spent</span><strong>â‚¹{customerOrders.reduce((sum, order) => sum + order.payment.total, 0).toLocaleString('en-IN')}</strong></div>
+        <div><span>Outstanding</span><strong>â‚¹{customerOrders.reduce((sum, order) => sum + order.payment.balance, 0).toLocaleString('en-IN')}</strong></div>
+      </div>
+      <section className="panel">
+        <div className="panel-header"><div><span className="eyebrow">History</span><h3>Previous Orders</h3></div></div>
+        <div className="table-wrap"><table><thead><tr><th>Slip / Bill</th><th>Garments</th><th>Booking</th><th>Delivery</th><th>Fitting</th><th>Instructions</th><th>Actions</th></tr></thead><tbody>
+          {customerOrders.map((order) => <tr key={order.id}><td><strong>{order.slipNumber}</strong><span className="cell-sub">Bill {order.billBookNumber || 'â€”'}</span></td><td>{order.garments.map((garment) => garment.name).join(', ')}</td><td>{formatDate(order.bookingDate)}</td><td>{formatDate(order.deliveryDate)}</td><td>{order.garments.map((garment) => garment.fitting).join(', ')}</td><td>{order.garments.map((garment) => garment.instructions || 'â€”').join('; ')}</td><td><div className="action-buttons"><button className="icon-button" title="View previous order"><Eye size={16} /></button><button className="text-button" onClick={() => navigate(`/booking?customer=${currentCustomer.id}&reuse=1`)}><RotateCcw size={14} />Reuse Measurements</button></div></td></tr>)}
+        </tbody></table></div>
+        {customerOrders.length === 0 && <div className="empty-inline">No bookings for this customer yet.</div>}
+      </section>
+      <section className="panel">
+        <div className="panel-header"><div><span className="eyebrow">Versions</span><h3>Measurement History</h3></div></div>
+        {customerVersions.length ? customerVersions.map((version) => <div className="history-row" key={version.id}><div><strong>{version.garmentName} Â· Version {version.versionNumber}</strong><span>{version.mode} Â· {version.unit} Â· {formatDate(version.createdAt)}</span></div><button className="text-button" onClick={() => navigate(`/booking?customer=${currentCustomer.id}&measurementVersion=${version.id}`)}>Reuse</button></div>) : <div className="empty-inline">No independent measurement versions recorded yet.</div>}
+      </section>
+
+      {editing && <div className="modal-backdrop" onClick={() => setEditing(false)}><form className="modal" role="dialog" aria-modal="true" aria-labelledby="edit-customer-title" onSubmit={(event) => void save(event)} onClick={(event) => event.stopPropagation()}>
+        <div className="modal-header"><h3 id="edit-customer-title">Edit Customer</h3><button className="icon-button" type="button" onClick={() => setEditing(false)} aria-label="Close edit form"><X size={18} /></button></div>
+        {error && <div className="alert error" role="alert">{error}</div>}
+        <div className="form-grid two"><label>First name<input value={form.firstName} onChange={(event) => setForm({ ...form, firstName: event.target.value })} required /></label><label>Surname<input value={form.surname} onChange={(event) => setForm({ ...form, surname: event.target.value })} required /></label><label>Mobile<input inputMode="numeric" value={form.mobile} onChange={(event) => setForm({ ...form, mobile: event.target.value.replace(/\D/g, '').slice(0, 10) })} required /></label><label>Address<input value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label></div>
+        <div className="modal-actions"><button className="secondary" type="button" onClick={() => setEditing(false)}>Cancel</button><button className="primary" type="submit" disabled={saving}><Save size={16} />{saving ? 'Savingâ€¦' : 'Save Customer'}</button></div>
+      </form></div>}
+    </div>
+  )
+}
+
+========== src\pages\Measurements.tsx ==========
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Search, RotateCcw } from 'lucide-react'
+import { useApp } from '../context/appContext'
+import { formatDate } from '../utils/dates'
+
+export default function Measurements() {
+  const { customers, measurementVersions } = useApp()
+  const navigate = useNavigate()
+  const [query, setQuery] = useState('')
+  const filtered = measurementVersions.filter((item) => {
+    const customer = customers.find((entry) => entry.id === item.customerId)
+    return `${item.garmentName} ${item.versionNumber} ${customer?.firstName ?? ''} ${customer?.surname ?? ''} ${customer?.mobile ?? ''}`
+      .toLowerCase().includes(query.toLowerCase())
+  })
+  return (
+    <div className="page"><div className="page-heading"><div><span className="eyebrow">Independent records</span><h2>Measurements</h2></div></div>
+      <section className="panel"><div className="filter-row"><div className="search-box"><Search size={18} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search customer or garment" /></div></div>
+        {filtered.length ? <div className="measurement-history-grid">{filtered.map((version) => {
+          const customer = customers.find((entry) => entry.id === version.customerId)
+          return <article className="history-card" key={version.id}><div className="history-card-head"><div><strong>{version.garmentName} Â· Version {version.versionNumber}</strong><span>{customer ? `${customer.firstName} ${customer.surname} Â· ${customer.mobile}` : 'Customer unavailable'}</span><span>{version.mode} Â· {version.unit}</span></div><span className="status gray">{formatDate(version.createdAt)}</span></div><div className="mini-fields">{version.fields.map((field) => <div key={field.key}><span>{field.label}</span><strong>{field.value || 'â€”'} {version.unit === 'Inches' ? 'in' : 'cm'}</strong></div>)}</div><button className="text-button" onClick={() => navigate(`/booking?customer=${version.customerId}&measurementVersion=${version.id}`)} disabled={!customer}><RotateCcw size={14} />Reuse this version</button></article>
+        })}</div> : <div className="empty-state"><Search size={28} /><h3>No saved measurement versions</h3><p>Save measurements from a booking to see version history here.</p></div>}
+      </section>
+    </div>
+  )
+}
+
+========== src\pages\Booking.tsx ==========
+import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useSearchParams, useNavigate } from 'react-router-dom'
+import { Check, ChevronDown, ChevronUp, Plus, Search, Trash2, Save, User } from 'lucide-react'
+import { useApp } from '../context/appContext'
+import { GARMENTS } from '../config/garments'
+import { addDays, kolkataToday } from '../utils/dates'
+import { calculateBalance } from '../utils/money'
+import type { Fitting, MeasurementField, MeasurementMode, MeasurementUnit, MeasurementVersion, OrderGarment } from '../types'
+
+interface DraftGarment {
+  id: string
+  garmentTypeId: string
+  name: string
+  quantity: number
+  charge: number
+  mode: MeasurementMode
+  unit: MeasurementUnit
+  fields: MeasurementField[]
+  fitting: Fitting
+  instructions: string
+  buttonOption?: 'Normal Button' | 'Fancy Button' | 'Clip Button'
+  makkhi: boolean
+  embroidery: boolean
+  customizationNotes: string
+  cuttingStatus: 'Pending' | 'Completed'
+  measurementVersionId: string
+  expanded: boolean
+  customName: string
+}
+
+function makeGarment(typeId: string): DraftGarment {
+  const type = GARMENTS.find((item) => item.id === typeId)!
+  return {
+    id: `g-${crypto.randomUUID()}`,
+    garmentTypeId: type.id,
+    name: type.name,
+    quantity: 1,
+    charge: type.charge,
+    mode: 'Normal',
+    unit: 'Inches',
+    fields: type.fields.map((label) => ({ key: label, label, value: '' })),
+    fitting: 'Medium Fit',
+    instructions: '',
+    makkhi: false,
+    embroidery: false,
+    customizationNotes: '',
+    buttonOption: type.id === 'kurta' ? 'Normal Button' : type.id === 'pathani' ? 'Normal Button' : undefined,
+    cuttingStatus: 'Pending',
+    measurementVersionId: '',
+    expanded: true,
+    customName: '',
+  }
+}
+
+function makeDraftFromVersion(version: MeasurementVersion): DraftGarment {
+  const garmentType = GARMENTS.find((item) => item.id === version.garmentTypeId)
+  return {
+    id: `saved-${version.id}`,
+    garmentTypeId: version.garmentTypeId,
+    name: version.garmentName,
+    quantity: 1,
+    charge: garmentType?.charge ?? 0,
+    mode: version.mode,
+    unit: version.unit,
+    fields: version.fields.map((field) => ({ ...field })),
+    fitting: 'Medium Fit',
+    instructions: '',
+    buttonOption: undefined,
+    makkhi: false,
+    embroidery: false,
+    customizationNotes: '',
+    cuttingStatus: 'Pending',
+    measurementVersionId: version.id,
+    expanded: true,
+    customName: '',
+  }
+}
+
+function reuseGarment(garment: OrderGarment): DraftGarment {
+  return {
+    id: `reuse-${garment.id}`,
+    garmentTypeId: garment.garmentTypeId,
+    name: garment.name,
+    quantity: garment.quantity,
+    charge: garment.charge,
+    mode: garment.mode,
+    unit: garment.unit,
+    fields: garment.fields.map((field) => ({ ...field })),
+    fitting: garment.fitting,
+    instructions: garment.instructions,
+    buttonOption: garment.buttonOption,
+    makkhi: garment.makkhi,
+    embroidery: garment.embroidery,
+    customizationNotes: garment.customizationNotes,
+    cuttingStatus: 'Pending',
+    measurementVersionId: garment.measurementVersionId,
+    expanded: true,
+    customName: garment.garmentTypeId === 'other' ? garment.name : '',
+  }
+}
+
+function GarmentIllustration({ id }: { id: string }) {
+  return (
+    <svg viewBox="0 0 80 84" role="img" aria-label="Garment illustration" className="garment-svg">
+      <path d="M28 16 L40 10 L52 16 L64 23 L57 35 L51 31 L51 72 L29 72 L29 31 L23 35 L16 23 Z" fill="#f4f0e6" stroke="#7a6a50" strokeWidth="1.8" />
+      {['kurta','pathani','sherwani','perhan','nehru','saya','safari'].includes(id) && <path d="M40 11 L40 72 M32 23 L40 31 L48 23" fill="none" stroke="#9b865d" strokeWidth="1.4" />}
+      {['shirt','coatpant','2piece','3piece'].includes(id) && <path d="M40 11 L40 72 M31 16 L40 27 L49 16" fill="#fff" stroke="#9b865d" strokeWidth="1.4" />}
+      {['trouser','pant'].includes(id) && <path d="M29 18 L51 18 L49 72 L41 72 L40 38 L39 72 L31 72 Z" fill="#f4f0e6" stroke="#7a6a50" strokeWidth="1.8" />}
+    </svg>
+  )
+}
+
+function KurtaDiagram() {
+  return (
+    <div className="kurta-diagram">
+      <svg viewBox="0 0 220 300" role="img" aria-label="Kurta sample measurement diagram">
+        <path d="M78 42 L110 28 L142 42 L176 61 L158 92 L145 82 L145 260 L75 260 L75 82 L62 92 L44 61 Z" fill="#faf8f1" stroke="#6f624b" strokeWidth="2" />
+        <path d="M110 29 L110 260 M92 43 L110 64 L128 43" fill="none" stroke="#a48c5c" strokeWidth="2" />
+        <g fill="#b58a45" stroke="#fff" strokeWidth="1">
+          <circle cx="110" cy="31" r="4"/><circle cx="110" cy="260" r="4"/><circle cx="75" cy="111" r="4"/><circle cx="145" cy="111" r="4"/><circle cx="75" cy="260" r="4"/><circle cx="145" cy="260" r="4"/>
+        </g>
+        <g stroke="#b58a45" strokeWidth="1.5" fill="none">
+          <path d="M110 31 L110 260"/><path d="M75 111 L145 111"/><path d="M75 260 L145 260"/><path d="M75 82 L145 82"/><path d="M44 61 L62 92"/><path d="M158 92 L176 61"/>
+        </g>
+        <g fill="#4b5563" fontSize="10" fontWeight="700">
+          <text x="116" y="145">Length</text><text x="92" y="105">Chest</text><text x="89" y="178">Stomach</text><text x="91" y="254">Daman</text>
+          <text x="82" y="76">Shoulder</text><text x="165" y="75">Sleeve</text><text x="18" y="74">Cuff</text>
+        </g>
+      </svg>
+    </div>
+  )
+}
+
+export default function Booking() {
+  const {
+    customers,
+    orders,
+    measurementVersions,
+    settings,
+    saveBooking: persistBooking,
+    saveMeasurements: persistMeasurements,
+  } = useApp()
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const initialToday = kolkataToday()
+  const [customerId, setCustomerId] = useState(params.get('customer') || '')
+  const selectedCustomer = customers.find((item) => item.id === customerId)
+  const [firstName, setFirstName] = useState('')
+  const [surname, setSurname] = useState('')
+  const [mobile, setMobile] = useState('')
+  const [address, setAddress] = useState('')
+  const resolvedCustomerId = selectedCustomer?.id ?? ''
+  const resolvedFirstName = selectedCustomer?.firstName ?? firstName
+  const resolvedSurname = selectedCustomer?.surname ?? surname
+  const resolvedMobile = selectedCustomer?.mobile ?? mobile
+  const resolvedAddress = selectedCustomer?.address ?? address
+  const [search, setSearch] = useState('')
+  const [bookingDate, setBookingDate] = useState(initialToday)
+  const [deliveryDate, setDeliveryDate] = useState(addDays(initialToday, settings.defaultDeliveryDays))
+  const [trialDate, setTrialDate] = useState('')
+  const [urgent, setUrgent] = useState(false)
+  const [selected, setSelected] = useState<DraftGarment[]>(() => {
+    const savedVersion = measurementVersions.find((version) => (
+      version.id === params.get('measurementVersion') && version.customerId === customerId
+    ))
+    if (savedVersion) return [makeDraftFromVersion(savedVersion)]
+    if (!customerId || params.get('reuse') !== '1') return []
+    const previous = [...orders]
+      .filter((order) => order.customerId === customerId)
+      .sort((a, b) => b.bookingDate.localeCompare(a.bookingDate))[0]
+    return previous?.garments.map(reuseGarment) ?? []
+  })
+  const [advance, setAdvance] = useState<number | ''>('')
+  const [discount, setDiscount] = useState<number | ''>(0)
+  const [errors, setErrors] = useState<string[]>([])
+  const [feedback, setFeedback] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const idempotencyKey = useRef<string | null>(null)
+  const idempotencyFingerprint = useRef('')
+  const cuttingDate = addDays(deliveryDate, -settings.defaultCuttingDays)
+
+  const customerResults = useMemo(() => {
+    if (!search.trim()) return []
+    const term = search.toLowerCase()
+    return customers.filter((customer) => {
+      const customerOrders = orders.filter((order) => order.customerId === customer.id)
+      const searchable = [
+        customer.firstName, customer.surname, customer.mobile, String(customer.serialNumber),
+        customer.id,
+        ...customerOrders.flatMap((order) => [order.slipNumber, order.billBookNumber]),
+      ].join(' ').toLowerCase()
+      return searchable.includes(term)
+    })
+  }, [search, customers, orders])
+
+  const total = selected.reduce((sum, garment) => (
+    sum + Math.round((garment.charge + Number.EPSILON) * 100) * garment.quantity
+  ), 0) / 100
+  const advanceNumber = typeof advance === 'number' ? Math.round(advance * 100) / 100 : 0
+  const discountNumber = typeof discount === 'number' ? Math.round(discount * 100) / 100 : 0
+  const netTotal = total - discountNumber
+  const balance = calculateBalance(total, discountNumber, advanceNumber)
+  const paymentStatus = netTotal === 0 ? 'Paid' : balance === 0 ? 'Paid' : advanceNumber > 0 ? 'Partial' : 'Pending'
+
+  function selectCustomer(id: string) {
+    setCustomerId(id)
+    setSearch('')
+  }
+
+  function toggleGarment(typeId: string) {
+    const existing = selected.find((item) => item.garmentTypeId === typeId)
+    if (existing) setSelected(selected.filter((item) => item.id !== existing.id))
+    else setSelected([...selected, makeGarment(typeId)])
+  }
+
+  function updateGarment(id: string, patch: Partial<DraftGarment>) {
+    setSelected(selected.map((item) => item.id === id ? { ...item, ...patch } : item))
+  }
+
+  async function saveMeasurementDrafts() {
+    if (!selected.length) {
+      setErrors(['Select at least one garment before saving measurements.'])
+      return
+    }
+    if (!resolvedFirstName.trim() || !resolvedSurname.trim() || !/^([6-9]\d{9})$/.test(resolvedMobile)) {
+      setErrors(['Enter a customer name and valid 10-digit Indian mobile number before saving measurements.'])
+      return
+    }
+
+    setSubmitting(true)
+    setErrors([])
+    try {
+      const savedIds = await persistMeasurements(
+        {
+          customerId: resolvedCustomerId,
+          firstName: resolvedFirstName,
+          surname: resolvedSurname,
+          mobile: resolvedMobile,
+          address: resolvedAddress,
+        },
+        selected.map((garment) => ({
+          ...garment,
+          name: garment.garmentTypeId === 'other' && garment.customName.trim()
+            ? garment.customName.trim()
+            : garment.name,
+        })),
+      )
+      setSelected((current) => current.map((garment, index) => ({
+        ...garment,
+        measurementVersionId: savedIds[index],
+      })))
+      setFeedback('Measurement versions saved. Earlier versions are preserved.')
+    } catch (saveError) {
+      setErrors([saveError instanceof Error ? saveError.message : 'Measurements could not be saved.'])
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitOrder(event: FormEvent) {
+    event.preventDefault()
+    const issues: string[] = []
+    if (!resolvedFirstName.trim()) issues.push('First name is required.')
+    if (!resolvedSurname.trim()) issues.push('Surname is required.')
+    if (!/^([6-9]\d{9})$/.test(resolvedMobile)) issues.push('Enter a valid 10-digit Indian mobile number.')
+    if (!deliveryDate) issues.push('Delivery date is required.')
+    if (!selected.length) issues.push('Select at least one garment.')
+    if (selected.some((item) => !Number.isInteger(item.quantity) || item.quantity < 1)) issues.push('Garment quantity must be a positive whole number.')
+    if (selected.some((item) => !Number.isFinite(item.charge) || item.charge < 0)) issues.push('Stitching charges must be valid non-negative amounts.')
+    if (!Number.isFinite(discountNumber) || discountNumber < 0 || discountNumber > total) issues.push('Discount must be between â‚¹0 and the order total.')
+    if (!Number.isFinite(advanceNumber) || advanceNumber < 0 || advanceNumber > netTotal) issues.push('Advance payment must be between â‚¹0 and the discounted total.')
+    if (issues.length) {
+      setErrors(issues)
+      setFeedback('')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+
+    const orderGarments: OrderGarment[] = selected.map((item) => ({
+      id: item.id,
+      garmentTypeId: item.garmentTypeId,
+      name: item.garmentTypeId === 'other' && item.customName.trim() ? item.customName.trim() : item.name,
+      quantity: item.quantity,
+      charge: item.charge,
+      mode: item.mode,
+      unit: item.unit,
+      fields: item.fields,
+      fitting: item.fitting,
+      instructions: item.instructions,
+      buttonOption: item.buttonOption,
+      makkhi: item.makkhi,
+      embroidery: item.embroidery,
+      customizationNotes: item.customizationNotes,
+      cuttingStatus: 'Pending',
+      measurementVersionId: item.measurementVersionId,
+    }))
+
+    setSubmitting(true)
+    setErrors([])
+    setFeedback('')
+    try {
+      const fingerprint = JSON.stringify({
+        customerId: resolvedCustomerId, firstName: resolvedFirstName, surname: resolvedSurname,
+        mobile: resolvedMobile, address: resolvedAddress, bookingDate, deliveryDate, trialDate, urgent,
+        garments: orderGarments, discount: discountNumber, advance: advanceNumber,
+      })
+      if (idempotencyKey.current === null || idempotencyFingerprint.current !== fingerprint) {
+        idempotencyKey.current = crypto.randomUUID()
+        idempotencyFingerprint.current = fingerprint
+      }
+      const bookingIdempotencyKey = idempotencyKey.current
+      const slipNumber = await persistBooking({
+        customerId: resolvedCustomerId,
+        firstName: resolvedFirstName,
+        surname: resolvedSurname,
+        mobile: resolvedMobile,
+        address: resolvedAddress,
+        bookingDate,
+        deliveryDate,
+        trialDate: trialDate || null,
+        urgent,
+        garments: orderGarments,
+        discount: discountNumber,
+        advance: advanceNumber,
+        idempotencyKey: bookingIdempotencyKey,
+      })
+      idempotencyKey.current = null
+      idempotencyFingerprint.current = ''
+      setFeedback(`Order ${slipNumber} saved successfully.`)
+    } catch (saveError) {
+      setErrors([saveError instanceof Error ? saveError.message : 'Order could not be saved.'])
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="page booking-page">
+      <div className="page-heading"><div><span className="eyebrow">Unified booking</span><h2>Create New Order</h2></div><div className="heading-actions"><button type="button" className="secondary" onClick={() => navigate('/orders')}>Cancel</button><button type="submit" form="booking-form" className="primary"><Save size={18} />Save Complete Order</button></div></div>
+      {errors.length > 0 && <div className="alert error" role="alert"><strong>Please correct the following:</strong><ul>{errors.map((error) => <li key={error}>{error}</li>)}</ul></div>}
+      {feedback && <div className="alert success" role="status">{feedback}</div>}
+      <form id="booking-form" onSubmit={submitOrder} noValidate>
+        <section className="booking-section">
+          <div className="section-heading"><span>A</span><div><h3>Customer Details</h3><p>Search an existing customer or enter a new record.</p></div></div>
+          <div className="customer-search"><Search size={18} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, mobile, customer ID, slip or bill number" />{search && customerResults.length === 0 && <span className="search-empty">No customer found</span>}</div>
+          {search && customerResults.length > 0 && <div className="search-results">{customerResults.map((customer) => <button type="button" key={customer.id} onClick={() => selectCustomer(customer.id)}><div className="initial-avatar">{customer.firstName.charAt(0)}</div><div><strong>{customer.firstName} {customer.surname}</strong><span>Customer #{customer.serialNumber} Â· {customer.mobile}</span></div></button>)}</div>}
+          <div className="form-grid three">
+            <label>First Name <b>*</b><input value={resolvedFirstName} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setFirstName(e.target.value) }} placeholder="First name" /></label>
+            <label>Surname <b>*</b><input value={resolvedSurname} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setSurname(e.target.value) }} placeholder="Surname" /></label>
+            <label>Mobile Number <b>*</b><input inputMode="numeric" value={resolvedMobile} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setMobile(e.target.value.replace(/\D/g, '').slice(0, 10)) }} placeholder="10-digit mobile number" /></label>
+          </div>
+          <label className="wide-field">Address<input value={resolvedAddress} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setAddress(e.target.value) }} placeholder="Address (optional)" /></label>
+        </section>
+
+        <section className="booking-section">
+          <div className="section-heading"><span>B</span><div><h3>Booking Details</h3><p>Delivery and cutting dates are calculated automatically.</p></div></div>
+          <div className="form-grid four">
+            <label>Order Slip Number<input value="Assigned when saved" readOnly /></label>
+            <label>Booking Date<input type="date" value={bookingDate} onChange={(e) => { setBookingDate(e.target.value); setDeliveryDate(addDays(e.target.value, settings.defaultDeliveryDays)) }} /></label>
+            <label>Delivery Date<input type="date" disabled={!urgent} value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} /></label>
+            <label>Trial Date<input type="date" value={trialDate} onChange={(e) => setTrialDate(e.target.value)} /></label>
+            <label>Cutting Date<input type="date" value={cuttingDate} readOnly /></label>
+            <label className="remember"><input type="checkbox" checked={urgent} onChange={(e) => { setUrgent(e.target.checked); if (!e.target.checked) setDeliveryDate(addDays(bookingDate, settings.defaultDeliveryDays)) }} /> Urgent delivery (manual date)</label>
+          </div>
+        </section>
+
+        <section className="booking-section">
+          <div className="section-heading"><span>C</span><div><h3>Select Garments</h3><p>Choose one or multiple garment types.</p></div></div>
+          <div className="garment-grid">{GARMENTS.map((type) => {
+            const active = selected.some((item) => item.garmentTypeId === type.id)
+            return <button type="button" key={type.id} className={`garment-card ${active ? 'selected' : ''}`} onClick={() => toggleGarment(type.id)}>
+              {active && <span className="garment-check"><Check size={13} /></span>}<GarmentIllustration id={type.id} /><strong>{type.name}</strong>
+            </button>
+          })}</div>
+          {selected.length > 0 && <button type="button" className="secondary add-garment-button" onClick={() => setSelected([...selected, makeGarment(selected[selected.length - 1].garmentTypeId)])}><Plus size={16} />Add Another Garment</button>}
+        </section>
+
+        {selected.length > 0 && <section className="booking-section">
+          <div className="section-heading"><span>D</span><div><h3>Garment Measurements</h3><p>Independent measurements for each selected garment.</p></div></div>
+          <div className="measurement-list">{selected.map((garment) => (
+            <article className="measurement-card" key={garment.id}>
+              <div className="measurement-header"><div className="measurement-title"><GarmentIllustration id={garment.garmentTypeId} /><div><strong>{garment.garmentTypeId === 'other' && garment.customName ? garment.customName : garment.name}</strong><span>{garment.unit} Â· {garment.mode} measurement</span></div></div><button type="button" className="icon-button" onClick={() => updateGarment(garment.id, { expanded: !garment.expanded })} aria-label={garment.expanded ? 'Collapse garment' : 'Expand garment'}>{garment.expanded ? <ChevronUp /> : <ChevronDown />}</button></div>
+              {garment.expanded && <div className="measurement-body">
+                {garment.garmentTypeId === 'other' && <label className="wide-field">Custom garment name<input value={garment.customName} onChange={(e) => updateGarment(garment.id, { customName: e.target.value })} placeholder="Enter garment name" /></label>}
+                {customerId && <label className="wide-field">Use a saved measurement version<select value={garment.measurementVersionId} onChange={(e) => {
+                  const version = measurementVersions.find((item) => item.id === e.target.value)
+                  updateGarment(garment.id, version ? {
+                    measurementVersionId: version.id,
+                    mode: version.mode,
+                    unit: version.unit,
+                    fields: version.fields.map((field) => ({ ...field })),
+                  } : { measurementVersionId: '' })
+                }}><option value="">Enter a new measurement</option>{measurementVersions.filter((version) => version.customerId === customerId && version.garmentTypeId === garment.garmentTypeId).map((version) => <option key={version.id} value={version.id}>Version {version.versionNumber} Â· {version.createdAt}</option>)}</select></label>}
+                <div className="form-grid four">
+                  <label>Quantity<input type="number" min="1" step="1" value={garment.quantity} onChange={(e) => updateGarment(garment.id, { quantity: Number(e.target.value) })} /></label>
+                  <label>Measurement Type<select value={garment.mode} onChange={(e) => updateGarment(garment.id, { mode: e.target.value as MeasurementMode })}><option>Normal</option><option>Sample</option></select></label>
+                  <label>Measurement Unit<select value={garment.unit} onChange={(e) => updateGarment(garment.id, { unit: e.target.value as MeasurementUnit })}><option>Inches</option><option>Centimeters</option></select></label>
+                  <label>Stitching Charge (â‚¹)<input type="number" min="0" step="0.01" value={garment.charge} onChange={(e) => updateGarment(garment.id, { charge: Math.round(Number(e.target.value) * 100) / 100 })} /></label>
+                </div>
+                {(garment.garmentTypeId === 'kurta' || garment.garmentTypeId === 'pathani') && <fieldset className="button-options"><legend>{garment.garmentTypeId === 'kurta' ? 'Button Option' : 'Button Option'}</legend>{(garment.garmentTypeId === 'kurta' ? ['Normal Button','Fancy Button'] : ['Normal Button','Clip Button']).map((option) => <button type="button" key={option} className={garment.buttonOption === option ? 'option active' : 'option'} onClick={() => updateGarment(garment.id, { buttonOption: option as DraftGarment['buttonOption'] })}>{option}</button>)}</fieldset>}
+                <fieldset className="fitting-options"><legend>Fitting Preference</legend>{(['Slim Fit','Medium Fit','Loose Fit'] as Fitting[]).map((fit) => <button type="button" key={fit} className={garment.fitting === fit ? 'option active' : 'option'} onClick={() => updateGarment(garment.id, { fitting: fit })}>{fit}</button>)}</fieldset>
+                <fieldset className="fitting-options"><legend>Garment Customizations</legend><label className="remember"><input type="checkbox" checked={garment.makkhi} onChange={(e) => updateGarment(garment.id, { makkhi: e.target.checked })} /> Makkhi</label><label className="remember"><input type="checkbox" checked={garment.embroidery} onChange={(e) => updateGarment(garment.id, { embroidery: e.target.checked })} /> Embroidery</label></fieldset>
+                {garment.mode === 'Sample' && garment.garmentTypeId === 'kurta' ? <><KurtaDiagram /><p className="diagram-note">Diagram positions and tailoring terminology require client verification before production use.</p></> : null}
+                <div className="measurement-fields">{garment.fields.map((field, index) => <label key={field.key}>{field.label}<div className="unit-input"><input type="number" step="0.1" min="0" value={field.value} onChange={(e) => { const fields = [...garment.fields]; fields[index] = { ...field, value: e.target.value === '' ? '' : Number(e.target.value) }; updateGarment(garment.id, { fields }) }} /><span>{garment.unit === 'Inches' ? 'in' : 'cm'}</span></div></label>)}</div>
+                <label className="wide-field">Description / Special Instructions<textarea rows={3} value={garment.instructions} onChange={(e) => updateGarment(garment.id, { instructions: e.target.value })} placeholder="Collar, pockets, sleeve changes, or other requirements" /></label>
+                <label className="wide-field">Additional Customization Notes<textarea rows={2} value={garment.customizationNotes} onChange={(e) => updateGarment(garment.id, { customizationNotes: e.target.value })} placeholder="Makkhi or embroidery placement and details" /></label>
+                <button type="button" className="remove-button" onClick={() => setSelected(selected.filter((item) => item.id !== garment.id))}><Trash2 size={16} />Remove Garment</button>
+              </div>}
+            </article>
+          ))}</div>
+        </section>}
+
+        <section className="booking-section">
+          <div className="section-heading"><span>E</span><div><h3>Billing & Payment</h3><p>All amounts are in Indian Rupees.</p></div></div>
+          <div className="billing-layout">
+            <div className="order-summary">{selected.map((garment) => <div className="summary-line" key={garment.id}><div><strong>{garment.garmentTypeId === 'other' && garment.customName ? garment.customName : garment.name}</strong><span>Qty {garment.quantity} Ã— â‚¹{garment.charge.toLocaleString('en-IN')}</span></div><strong>â‚¹{(Math.round((garment.charge + Number.EPSILON) * 100) * garment.quantity / 100).toLocaleString('en-IN')}</strong></div>)}{selected.length === 0 && <div className="empty-inline">No garments selected.</div>}</div>
+            <div className="payment-summary"><div><span>Subtotal</span><strong>â‚¹{total.toLocaleString('en-IN')}</strong></div><label>Discount<div className="currency-input"><span>â‚¹</span><input type="number" min="0" max={total} step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value === '' ? '' : Math.round(Number(e.target.value) * 100) / 100)} /></div></label><div><span>Total After Discount</span><strong>â‚¹{netTotal.toLocaleString('en-IN')}</strong></div><label>Advance Payment<div className="currency-input"><span>â‚¹</span><input type="number" min="0" max={netTotal} step="0.01" value={advance} onChange={(e) => setAdvance(e.target.value === '' ? '' : Math.round(Number(e.target.value) * 100) / 100)} /></div></label><div><span>Remaining Balance</span><strong>â‚¹{balance.toLocaleString('en-IN')}</strong></div><div><span>Payment Status</span><span className={`status ${paymentStatus === 'Paid' ? 'green' : paymentStatus === 'Partial' ? 'amber' : 'gray'}`}>{paymentStatus}</span></div></div>
+          </div>
+        </section>
+        <div className="booking-actions"><button type="button" className="secondary" onClick={() => void saveMeasurementDrafts()} disabled={submitting}><Save size={17} />Save Measurements</button><button type="button" className="secondary" onClick={() => setFeedback('Select a new measurement set and save it to create a new historical version.')}><User size={17} />Update Measurements</button><button type="button" className="secondary" onClick={() => navigate('/orders')}>Cancel</button><button type="submit" className="primary" disabled={submitting}><Save size={17} />{submitting ? 'Savingâ€¦' : 'Save Complete Order'}</button></div>
+      </form>
+    </div>
+  )
+}
+
+========== src\pages\Orders.tsx ==========
+import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { Search, Eye, MessageCircle, CalendarDays, IndianRupee, Printer, X } from 'lucide-react'
+import { useApp } from '../context/appContext'
+import { formatDate, kolkataToday } from '../utils/dates'
+import type { OrderStatus } from '../types'
+
+export default function Orders() {
+  const { customers, orders, settings, updateOrder, recordPayment } = useApp()
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState('All')
+  const [deliveryDate, setDeliveryDate] = useState('')
+  const [preview, setPreview] = useState('')
+  const [saveError, setSaveError] = useState('')
+  const [paymentOrderId, setPaymentOrderId] = useState('')
+  const [paymentAmount, setPaymentAmount] = useState<number | ''>('')
+  const [paymentMethod, setPaymentMethod] = useState('Cash')
+  const [paymentReference, setPaymentReference] = useState('')
+  const [paymentError, setPaymentError] = useState('')
+  const [savingPayment, setSavingPayment] = useState(false)
+  const [receiptOrderId, setReceiptOrderId] = useState('')
+  const paymentIdempotencyKey = useRef<string | null>(null)
+  const filtered = useMemo(() => orders.filter((order) => {
+    const customer = customers.find((item) => item.id === order.customerId)
+    const searchable = `${customer?.firstName || ''} ${customer?.surname || ''} ${customer?.mobile || ''} ${customer?.id || ''} ${customer?.serialNumber || ''} ${order.slipNumber} ${order.billBookNumber}`.toLowerCase()
+    return (!query || searchable.includes(query.toLowerCase())) && (status === 'All' || order.status === status) && (!deliveryDate || order.deliveryDate === deliveryDate)
+  }), [orders, customers, query, status, deliveryDate])
+
+  async function saveOrder(orderId: string, patch: Partial<(typeof orders)[number]>) {
+    setSaveError('')
+    try {
+      await updateOrder(orderId, patch)
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Order update failed.')
+    }
+  }
+
+  const paymentOrder = orders.find((order) => order.id === paymentOrderId)
+  const receiptOrder = orders.find((order) => order.id === receiptOrderId)
+
+  function openPayment(orderId: string) {
+    const order = orders.find((item) => item.id === orderId)
+    if (!order?.invoiceId) return
+    setPaymentOrderId(orderId)
+    setPaymentAmount(order.payment.balance)
+    setPaymentMethod('Cash')
+    setPaymentReference('')
+    setPaymentError('')
+    paymentIdempotencyKey.current = crypto.randomUUID()
+  }
+
+  async function submitPayment(event: FormEvent) {
+    event.preventDefault()
+    if (!paymentOrder || !paymentOrder.invoiceId) return
+    const amount = typeof paymentAmount === 'number' ? Math.round(paymentAmount * 100) / 100 : 0
+    if (!Number.isFinite(amount) || amount <= 0 || amount > paymentOrder.payment.balance) {
+      setPaymentError('Enter an amount above â‚¹0 and no greater than the outstanding balance.')
+      return
+    }
+    setSavingPayment(true)
+    setPaymentError('')
+    try {
+      paymentIdempotencyKey.current ??= crypto.randomUUID()
+      await recordPayment(
+        paymentOrder.invoiceId,
+        amount,
+        paymentMethod,
+        paymentReference.trim(),
+        paymentIdempotencyKey.current,
+      )
+      setPaymentOrderId('')
+      paymentIdempotencyKey.current = null
+    } catch (error) {
+      setPaymentError(error instanceof Error ? error.message : 'Payment could not be recorded.')
+    } finally {
+      setSavingPayment(false)
+    }
+  }
+
+  return (
+    <div className="page">
+      <div className="page-heading"><div><span className="eyebrow">Order register</span><h2>Orders</h2></div></div>
+      <section className="panel">
+        {saveError && <div className="alert error" role="alert">{saveError}</div>}
+        <div className="filter-row"><div className="search-box"><Search size={18} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Customer, mobile, slip or bill number" /></div><select value={status} onChange={(e) => setStatus(e.target.value)}><option>All</option>{['Pending','In Progress','Ready','Delivered','Cancelled'].map((item) => <option key={item}>{item}</option>)}</select><div className="date-filter"><CalendarDays size={17} /><input type="date" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} /></div></div>
+        <div className="table-wrap"><table><thead><tr><th>Slip / Bill</th><th>Customer</th><th>Garments</th><th>Booking</th><th>Trial</th><th>Delivery</th><th>Cutting</th><th>Status</th><th>Total / Balance</th><th>Actions</th></tr></thead><tbody>{filtered.map((order) => {
+          const customer = customers.find((item) => item.id === order.customerId)!
+          return <tr key={order.id}><td><strong>{order.slipNumber}</strong><span className="cell-sub">Bill {order.billBookNumber || 'â€”'}</span></td><td><strong>{customer?.firstName} {customer?.surname}</strong><span className="cell-sub">{customer?.mobile}</span></td><td>{order.garments.map((garment) => garment.name).join(', ')}</td><td>{formatDate(order.bookingDate)}</td><td><input className="table-date" type="date" value={order.trialDate ?? ''} onChange={(e) => void saveOrder(order.id, { trialDate: e.target.value || null })} /></td><td><input className="table-date" type="date" value={order.deliveryDate} onChange={(e) => { const next = e.target.value; const date = new Date(`${next}T00:00:00Z`); date.setUTCDate(date.getUTCDate() - settings.defaultCuttingDays); void saveOrder(order.id, { deliveryDate: next, cuttingDate: date.toISOString().slice(0, 10) }) }} /></td><td><span className={`status ${order.garments.every((g) => g.cuttingStatus === 'Completed') ? 'green' : order.cuttingDate < kolkataToday() ? 'red' : 'amber'}`}>{order.garments.every((g) => g.cuttingStatus === 'Completed') ? 'Completed' : 'Pending'}</span></td><td><select className="status-select" value={order.status} onChange={(e) => void saveOrder(order.id, { status: e.target.value as OrderStatus })}>{['Pending','In Progress','Ready','Delivered','Cancelled'].map((item) => <option key={item}>{item}</option>)}</select></td><td><strong>â‚¹{order.payment.total.toLocaleString('en-IN')}</strong><span className="cell-sub">Due â‚¹{order.payment.balance.toLocaleString('en-IN')}</span></td><td><div className="action-buttons"><button className="icon-button" title="View details" onClick={() => setPreview(`${order.slipNumber} Â· Bill ${order.billBookNumber}\n${customer?.firstName} ${customer?.surname}\n${order.garments.map((g) => `${g.name}: ${g.quantity} Ã— â‚¹${g.charge}, ${g.fitting}, ${g.instructions || 'No special instructions'}\nMeasurements: ${g.fields.map((f) => `${f.label} ${f.value}${g.unit === 'Inches' ? ' in' : ' cm'}`).join(', ')}`).join('\n')}\nTotal â‚¹${order.payment.total}, Discount â‚¹${order.payment.discount}, Advance â‚¹${order.payment.advance}, Balance â‚¹${order.payment.balance}\nPayment history:\n${order.payment.history.map((payment) => `${payment.method} â‚¹${payment.amount} ${payment.reference}`).join('\n')}`)}><Eye size={16} /></button><button className="icon-button" title="WhatsApp preview" onClick={() => setPreview(`Assalam-o-Alaikum ${customer?.firstName}, your order ${order.slipNumber} is ${order.status.toLowerCase()}. Delivery date: ${formatDate(order.deliveryDate)}. Thank you â€” M.M Stitching.`)}><MessageCircle size={16} /></button>{order.payment.balance > 0 && <button className="icon-button" title="Record payment" onClick={() => openPayment(order.id)}><IndianRupee size={16} /></button>}<button className="icon-button" title="Print receipt" onClick={() => setReceiptOrderId(order.id)}><Printer size={16} /></button></div></td></tr>
+        })}</tbody></table></div>
+        {filtered.length === 0 && <div className="empty-state"><Search size={28} /><h3>No orders found</h3></div>}
+      </section>
+      {preview && <div className="modal-backdrop" onClick={() => setPreview('')}><div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}><div className="modal-header"><h3>Order / WhatsApp Preview</h3><button className="icon-button" onClick={() => setPreview('')}>Ã—</button></div><pre>{preview}</pre><div className="modal-actions"><button className="secondary" onClick={() => setPreview('')}>Close</button></div></div></div>}
+      {paymentOrder && <div className="modal-backdrop" onClick={() => setPaymentOrderId('')}><form className="modal" role="dialog" aria-modal="true" aria-labelledby="payment-title" onSubmit={(event) => void submitPayment(event)} onClick={(event) => event.stopPropagation()}>
+        <div className="modal-header"><h3 id="payment-title">Record Payment Â· {paymentOrder.slipNumber}</h3><button className="icon-button" type="button" onClick={() => setPaymentOrderId('')} aria-label="Close payment form"><X size={18} /></button></div>
+        <p>Outstanding balance: â‚¹{paymentOrder.payment.balance.toLocaleString('en-IN')}</p>
+        {paymentError && <div className="alert error" role="alert">{paymentError}</div>}
+        <label>Amount<div className="currency-input"><span>â‚¹</span><input type="number" min="0.01" max={paymentOrder.payment.balance} step="0.01" value={paymentAmount} onChange={(event) => { paymentIdempotencyKey.current = crypto.randomUUID(); setPaymentAmount(event.target.value === '' ? '' : Number(event.target.value)) }} required /></div></label>
+        <label>Payment method<select value={paymentMethod} onChange={(event) => { paymentIdempotencyKey.current = crypto.randomUUID(); setPaymentMethod(event.target.value) }}><option>Cash</option><option>UPI</option><option>Card</option><option>Bank Transfer</option></select></label>
+        <label>Reference (optional)<input value={paymentReference} onChange={(event) => { paymentIdempotencyKey.current = crypto.randomUUID(); setPaymentReference(event.target.value) }} /></label>
+        <div className="modal-actions"><button className="secondary" type="button" onClick={() => setPaymentOrderId('')}>Cancel</button><button className="primary" type="submit" disabled={savingPayment}><IndianRupee size={16} />{savingPayment ? 'Savingâ€¦' : 'Save Payment'}</button></div>
+      </form></div>}
+      {receiptOrder && <div className="modal-backdrop" onClick={() => setReceiptOrderId('')}><div className="modal receipt-print" role="dialog" aria-modal="true" aria-labelledby="receipt-title" onClick={(event) => event.stopPropagation()}>
+        <div className="modal-header receipt-actions"><h3 id="receipt-title">M.M Stitching Â· Receipt</h3><button className="icon-button" onClick={() => setReceiptOrderId('')} aria-label="Close receipt"><X size={18} /></button></div>
+        <p><strong>Slip:</strong> {receiptOrder.slipNumber} Â· <strong>Bill:</strong> {receiptOrder.billBookNumber}</p>
+        <p><strong>Customer:</strong> {customers.find((item) => item.id === receiptOrder.customerId)?.firstName} {customers.find((item) => item.id === receiptOrder.customerId)?.surname}</p>
+        <p><strong>Date:</strong> {formatDate(kolkataToday())} Â· <strong>Delivery:</strong> {formatDate(receiptOrder.deliveryDate)}</p>
+        <div className="table-wrap"><table><thead><tr><th>Garment</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>{receiptOrder.garments.map((garment) => <tr key={garment.id}><td>{garment.name}</td><td>{garment.quantity}</td><td>â‚¹{garment.charge.toFixed(2)}</td><td>â‚¹{(garment.quantity * garment.charge).toFixed(2)}</td></tr>)}</tbody></table></div>
+        <p><strong>Subtotal:</strong> â‚¹{(receiptOrder.payment.total + receiptOrder.payment.discount).toFixed(2)} Â· <strong>Discount:</strong> â‚¹{receiptOrder.payment.discount.toFixed(2)} Â· <strong>Total:</strong> â‚¹{receiptOrder.payment.total.toFixed(2)}</p>
+        <p><strong>Paid:</strong> â‚¹{receiptOrder.payment.advance.toFixed(2)} Â· <strong>Balance:</strong> â‚¹{receiptOrder.payment.balance.toFixed(2)}</p>
+        <h4>Payment history</h4>{receiptOrder.payment.history.map((payment) => <p key={payment.id}>{formatDate(payment.receivedAt.slice(0, 10))} Â· {payment.method} Â· â‚¹{payment.amount.toFixed(2)}{payment.reference ? ` Â· ${payment.reference}` : ''}</p>)}
+        <div className="modal-actions receipt-actions"><button className="secondary" onClick={() => setReceiptOrderId('')}>Close</button><button className="primary" onClick={() => window.print()}><Printer size={16} />Print / Save PDF</button></div>
+      </div></div>}
+    </div>
+  )
+}
+
+========== src\pages\CuttingSchedule.tsx ==========
+import { useMemo, useState } from 'react'
+import { CalendarDays, CheckCircle2, AlertTriangle, Clock3, Scissors } from 'lucide-react'
+import { useApp } from '../context/appContext'
+import { formatDate, kolkataToday } from '../utils/dates'
+
+export default function CuttingSchedule() {
+  const { customers, orders, updateCuttingStatus } = useApp()
+  const [date, setDate] = useState(kolkataToday())
+  const [saveError, setSaveError] = useState('')
+  const today = kolkataToday()
+  const tasks = useMemo(() => orders.flatMap((order) => order.garments.map((garment) => {
+    const customer = customers.find((item) => item.id === order.customerId)
+    return { order, garment, customerName: customer ? `${customer.firstName} ${customer.surname}` : 'Unknown', mobile: customer?.mobile || 'â€”' }
+  })).filter((task) => task.order.status !== 'Cancelled'), [orders, customers])
+  const visible = tasks.filter((task) => !date || task.order.cuttingDate === date).sort((a, b) => a.order.cuttingDate.localeCompare(b.order.cuttingDate))
+  const scheduledToday = tasks.filter((task) => task.order.cuttingDate === today && task.garment.cuttingStatus === 'Pending').length
+  const pending = tasks.filter((task) => task.garment.cuttingStatus === 'Pending').length
+  const overdue = tasks.filter((task) => task.order.cuttingDate < today && task.garment.cuttingStatus === 'Pending').length
+  const completed = tasks.filter((task) => task.garment.cuttingStatus === 'Completed').length
+  const upcoming = tasks.filter((task) => task.order.cuttingDate > today).length
+
+  async function toggle(orderId: string, garmentId: string, completedValue: boolean) {
+    setSaveError('')
+    try {
+      await updateCuttingStatus(orderId, garmentId, completedValue ? 'Completed' : 'Pending')
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Cutting status could not be updated.')
+    }
+  }
+
+  const cards = [
+    { label: "Today's Scheduled", value: scheduledToday, icon: CalendarDays, tone: 'blue' },
+    { label: 'Pending Cutting', value: pending, icon: Clock3, tone: 'amber' },
+    { label: 'Overdue Cutting', value: overdue, icon: AlertTriangle, tone: 'red' },
+    { label: 'Completed Cutting', value: completed, icon: CheckCircle2, tone: 'green' },
+    { label: 'Upcoming Cutting', value: upcoming, icon: Scissors, tone: 'gold' },
+  ]
+
+  return (
+    <div className="page">
+      <div className="page-heading"><div><span className="eyebrow">Workshop</span><h2>Daily Cutting Schedule</h2></div><div className="date-filter"><CalendarDays size={17} /><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div></div>
+      <section className="summary-grid five">{cards.map(({ label, value, icon: Icon, tone }) => <article className="summary-card" key={label}><div className={`summary-icon ${tone}`}><Icon size={19} /></div><div><span>{label}</span><strong>{value}</strong></div></article>)}</section>
+      <section className="panel">
+        {saveError && <div className="alert error" role="alert">{saveError}</div>}
+        <div className="table-wrap"><table><thead><tr><th>Complete</th><th>Customer</th><th>Mobile</th><th>Slip</th><th>Garment</th><th>Delivery</th><th>Cutting</th><th>Status</th></tr></thead><tbody>{visible.map((task) => {
+          const overdueTask = task.order.cuttingDate < today && task.garment.cuttingStatus === 'Pending'
+          const todayTask = task.order.cuttingDate === today && task.garment.cuttingStatus === 'Pending'
+          const status = task.garment.cuttingStatus === 'Completed' ? 'Completed' : overdueTask ? 'Overdue' : todayTask ? "Today's Pending" : 'Upcoming'
+          const tone = task.garment.cuttingStatus === 'Completed' ? 'green' : overdueTask ? 'red' : todayTask ? 'amber' : 'gray'
+          return <tr key={task.garment.id}><td><input type="checkbox" checked={task.garment.cuttingStatus === 'Completed'} onChange={(e) => toggle(task.order.id, task.garment.id, e.target.checked)} aria-label={`Complete ${task.garment.name} cutting`} /></td><td><strong>{task.customerName}</strong></td><td>{task.mobile}</td><td>{task.order.slipNumber}</td><td>{task.garment.name}</td><td>{formatDate(task.order.deliveryDate)}</td><td>{formatDate(task.order.cuttingDate)}</td><td><span className={`status ${tone}`}>{status}</span></td></tr>
+        })}</tbody></table></div>
+        {visible.length === 0 && <div className="empty-state"><CalendarDays size={28} /><h3>No cutting work on this date</h3><p>Try another date or select today.</p></div>}
+      </section>
+    </div>
+  )
+}
+
+========== src\pages\Dashboard.tsx ==========
+import { useNavigate } from 'react-router-dom'
+import { Plus, Users, ClipboardList, Clock3, AlertTriangle, Scissors, CheckCircle2, IndianRupee, CalendarDays } from 'lucide-react'
+import { useApp } from '../context/appContext'
+import { addDays, formatDate, kolkataToday } from '../utils/dates'
+
+export default function Dashboard() {
+  const { customers, orders } = useApp()
+  const navigate = useNavigate()
+  const today = kolkataToday()
+  const active = orders.filter((order) => !['Delivered', 'Cancelled'].includes(order.status))
+  const pending = orders.filter((order) => order.status === 'Pending')
+  const todayDeliveries = orders.filter((order) => order.deliveryDate === today && order.status !== 'Cancelled')
+  const overdueDeliveries = orders.filter((order) => order.deliveryDate < today && !['Delivered', 'Cancelled'].includes(order.status))
+  const allTasks = orders.flatMap((order) => order.garments.map((garment) => ({ order, garment })))
+  const todayCutting = allTasks.filter(({ order, garment }) => order.cuttingDate === today && garment.cuttingStatus === 'Pending')
+  const overdueCutting = allTasks.filter(({ order, garment }) => order.cuttingDate < today && garment.cuttingStatus === 'Pending' && order.status !== 'Cancelled')
+  const ready = orders.filter((order) => order.status === 'Ready')
+  const outstanding = orders.reduce((sum, order) => sum + (order.status !== 'Cancelled' ? order.payment.balance : 0), 0)
+  const revenue = orders.reduce((sum, order) => sum + order.payment.advance, 0)
+
+  const cards = [
+    { label: 'Total Customers', value: customers.length, icon: Users, tone: 'blue' },
+    { label: 'Active Orders', value: active.length, icon: ClipboardList, tone: 'gold' },
+    { label: 'Pending Orders', value: pending.length, icon: Clock3, tone: 'amber' },
+    { label: "Today's Deliveries", value: todayDeliveries.length, icon: CalendarDays, tone: 'blue' },
+    { label: 'Overdue Deliveries', value: overdueDeliveries.length, icon: AlertTriangle, tone: 'red' },
+    { label: "Today's Cutting", value: todayCutting.length, icon: Scissors, tone: 'blue' },
+    { label: 'Overdue Cutting', value: overdueCutting.length, icon: AlertTriangle, tone: 'red' },
+    { label: 'Ready Orders', value: ready.length, icon: CheckCircle2, tone: 'green' },
+    { label: 'Outstanding', value: `â‚¹${outstanding.toLocaleString('en-IN')}`, icon: IndianRupee, tone: 'gold' },
+    { label: 'Payments Collected', value: `â‚¹${revenue.toLocaleString('en-IN')}`, icon: IndianRupee, tone: 'green' },
+  ]
+
+  const customerName = (customerId: string) => {
+    const customer = customers.find((item) => item.id === customerId)
+    return customer ? `${customer.firstName} ${customer.surname}` : 'Unknown'
+  }
+
+  return (
+    <div className="page">
+      <section className="welcome">
+        <div><span className="eyebrow">Good day</span><h2>Manage todayâ€™s tailoring work</h2><p>{formatDate(today)} Â· M.M Stitching Shop</p></div>
+        <div className="quick-actions">
+          <button className="primary" onClick={() => navigate('/booking')}><Plus size={18} />New Customer / Booking</button>
+          <button className="secondary" onClick={() => navigate('/customers')}><Users size={18} />Old Customers</button>
+        </div>
+      </section>
+
+      <section className="summary-grid" aria-label="Business summary">
+        {cards.map(({ label, value, icon: Icon, tone }) => (
+          <article className="summary-card" key={label}><div className={`summary-icon ${tone}`}><Icon size={19} /></div><div><span>{label}</span><strong>{value}</strong></div></article>
+        ))}
+      </section>
+
+      <div className="dashboard-grid">
+        <section className="panel">
+          <div className="panel-header"><div><span className="eyebrow">Today</span><h3>Delivery List</h3></div><button className="text-button" onClick={() => navigate('/orders')}>View all</button></div>
+          {todayDeliveries.length ? todayDeliveries.map((order) => (
+            <div className="list-row" key={order.id}><div className="initial-avatar">{customerName(order.customerId).charAt(0)}</div><div className="list-main"><strong>{customerName(order.customerId)}</strong><span>{order.slipNumber} Â· {order.garments.map((g) => g.name).join(', ')}</span></div><span className="status amber">{order.status}</span></div>
+          )) : <div className="empty-inline">No deliveries scheduled today.</div>}
+        </section>
+
+        <section className="panel">
+          <div className="panel-header"><div><span className="eyebrow">Priority</span><h3>Overdue Cutting</h3></div><button className="text-button" onClick={() => navigate('/cutting')}>Open schedule</button></div>
+          {overdueCutting.length ? overdueCutting.slice(0, 4).map(({ order, garment }) => (
+            <div className="list-row" key={garment.id}><div className="cut-icon"><Scissors size={16} /></div><div className="list-main"><strong>{garment.name}</strong><span>{customerName(order.customerId)} Â· {formatDate(order.cuttingDate)}</span></div><span className="status red">Overdue</span></div>
+          )) : <div className="empty-inline">No overdue cutting tasks.</div>}
+        </section>
+
+        <section className="panel wide">
+          <div className="panel-header"><div><span className="eyebrow">Latest activity</span><h3>Recent Bookings</h3></div></div>
+          <div className="table-wrap"><table><thead><tr><th>Slip No.</th><th>Customer</th><th>Garments</th><th>Delivery</th><th>Status</th></tr></thead><tbody>
+            {[...orders].sort((a, b) => b.bookingDate.localeCompare(a.bookingDate)).slice(0, 5).map((order) => (
+              <tr key={order.id}><td><strong>{order.slipNumber}</strong></td><td>{customerName(order.customerId)}</td><td>{order.garments.map((g) => g.name).join(', ')}</td><td>{formatDate(order.deliveryDate)}</td><td><span className={`status ${order.status === 'Ready' ? 'green' : order.status === 'Cancelled' ? 'gray' : 'amber'}`}>{order.status}</span></td></tr>
+            ))}
+          </tbody></table></div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-header"><div><span className="eyebrow">Next 7 days</span><h3>Upcoming Deliveries</h3></div></div>
+          {orders.filter((order) => order.deliveryDate >= today && order.deliveryDate <= addDays(today, 7) && order.status !== 'Cancelled').slice(0, 4).map((order) => (
+            <div className="list-row" key={order.id}><div className="date-box"><strong>{order.deliveryDate.slice(-2)}</strong><span>{formatDate(order.deliveryDate).split(' ')[1]}</span></div><div className="list-main"><strong>{customerName(order.customerId)}</strong><span>{order.slipNumber}</span></div></div>
+          ))}
+        </section>
+      </div>
+    </div>
+  )
+}
+
+========== src\utils\dates.ts ==========
+export function kolkataToday(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value
+  return `${get('year')}-${get('month')}-${get('day')}`
+}
+
+export function addDays(date: string, days: number): string {
+  const [year, month, day] = date.split('-').map(Number)
+  const result = new Date(Date.UTC(year, month - 1, day + days))
+  return result.toISOString().slice(0, 10)
+}
+
+export function formatDate(date: string): string {
+  if (!date) return 'â€”'
+  const [year, month, day] = date.split('-').map(Number)
+  return new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+    .format(new Date(Date.UTC(year, month - 1, day)))
+}
+
+========== src\utils\money.ts ==========
+function toCents(amount: number): number {
+  if (!Number.isFinite(amount)) throw new Error('Amount must be a finite number.')
+  const cents = Math.round((amount + Number.EPSILON) * 100)
+  if (!Number.isSafeInteger(cents)) throw new Error('Amount exceeds the supported range.')
+  return cents
+}
+
+export function calculateSubtotal(items: Array<{ quantity: number; unitPrice: number }>): number {
+  const cents = items.reduce((total, item) => {
+    if (!Number.isInteger(item.quantity) || item.quantity < 1) {
+      throw new Error('Quantity must be a positive whole number.')
+    }
+    const lineCents = toCents(item.unitPrice) * item.quantity
+    if (!Number.isSafeInteger(lineCents) || !Number.isSafeInteger(total + lineCents)) {
+      throw new Error('Order total exceeds the supported range.')
+    }
+    return total + lineCents
+  }, 0)
+  return cents / 100
+}
+
+export function calculateBalance(total: number, discount: number, paid: number): number {
+  const balanceCents = toCents(total) - toCents(discount) - toCents(paid)
+  return balanceCents / 100
+}

@@ -1,0 +1,184 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { Customer, MeasurementVersion, Order, OrderGarment, ShopSettings } from '../types'
+import { useAuth } from './authContext'
+import { AppContext, defaultSettings } from './appContext'
+import {
+  bootstrapInitialAdmin,
+  createBooking as createBookingRecord,
+  getActiveMembership,
+  loadBusinessData,
+  recordPayment as recordPaymentRecord,
+  saveMeasurementSet,
+  saveShopSettings as saveShopSettingsRecord,
+  updateBooking as updateBookingRecord,
+  updateCustomer as updateCustomerRecord,
+  updateCuttingStatus as updateCuttingStatusRecord,
+  type BookingInput,
+  type BusinessData,
+  type CustomerUpdate,
+  type MeasurementCustomerInput,
+  type ShopRole,
+} from '../services/businessData'
+
+interface LoadedBusinessData extends BusinessData {
+  shopId: string
+}
+
+const emptyCustomers: Customer[] = []
+const emptyOrders: Order[] = []
+const emptyMeasurementVersions: MeasurementVersion[] = []
+
+async function loadForUser(userId: string): Promise<LoadedBusinessData | null> {
+  let membership = await getActiveMembership(userId)
+  if (!membership) {
+    await bootstrapInitialAdmin()
+    membership = await getActiveMembership(userId)
+  }
+  if (!membership) return null
+  const data = await loadBusinessData(membership.shop_id, membership.role)
+  return { ...data, shopId: membership.shop_id }
+}
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+  const [businessData, setBusinessData] = useState<LoadedBusinessData | null>(null)
+  const [dataUserId, setDataUserId] = useState<string | null>(null)
+  const [settings, setSettings] = useState<ShopSettings>(defaultSettings)
+  const [errorState, setErrorState] = useState<{ userId: string; message: string } | null>(null)
+  const requestId = useRef(0)
+  const activeData = user && dataUserId === user.id ? businessData : null
+  const loading = Boolean(user && dataUserId !== user.id)
+  const error = user && errorState?.userId === user.id ? errorState.message : null
+  const customers = activeData?.customers ?? emptyCustomers
+  const orders = activeData?.orders ?? emptyOrders
+  const measurementVersions = activeData?.measurementVersions ?? emptyMeasurementVersions
+  const shopId = activeData?.shopId ?? null
+  const shopRole: ShopRole | null = activeData?.role ?? null
+
+  const reload = useCallback((): Promise<void> => {
+    if (!user) return Promise.resolve()
+    const currentRequest = ++requestId.current
+    return loadForUser(user.id).then((data) => {
+      if (currentRequest !== requestId.current) return
+      if (!data) {
+        setBusinessData(null)
+        setSettings(defaultSettings)
+        setDataUserId(user.id)
+        setErrorState(null)
+        return
+      }
+      setBusinessData(data)
+      setSettings(data.settings)
+      setDataUserId(user.id)
+      setErrorState(null)
+    }).catch((loadError: unknown) => {
+      if (currentRequest !== requestId.current) return
+      setBusinessData(null)
+      setSettings(defaultSettings)
+      setDataUserId(user.id)
+      setErrorState({
+        userId: user.id,
+        message: loadError instanceof Error ? loadError.message : 'Unable to load shop data.',
+      })
+    })
+  }, [user])
+
+  useEffect(() => {
+    void reload()
+    return () => {
+      requestId.current += 1
+    }
+  }, [reload])
+
+  const saveBooking = useCallback(async (input: BookingInput) => {
+    if (!shopId) throw new Error('No active shop is available for this account.')
+    const slipNumber = await createBookingRecord(shopId, input)
+    await reload()
+    return slipNumber
+  }, [shopId, reload])
+
+  const saveMeasurements = useCallback(async (
+    customer: MeasurementCustomerInput,
+    garments: OrderGarment[],
+  ): Promise<string[]> => {
+    if (!shopId) throw new Error('No active shop is available for this account.')
+    const versionIds = await saveMeasurementSet(shopId, customer, garments)
+    await reload()
+    return versionIds
+  }, [shopId, reload])
+
+  const updateCustomer = useCallback(async (customerId: string, changes: CustomerUpdate) => {
+    if (!shopId) throw new Error('No active shop is available for this account.')
+    await updateCustomerRecord(shopId, customerId, changes)
+    await reload()
+  }, [shopId, reload])
+
+  const recordPayment = useCallback(async (
+    invoiceId: string,
+    amount: number,
+    method: string,
+    reference: string,
+    idempotencyKey: string,
+  ) => {
+    if (!shopId) throw new Error('No active shop is available for this account.')
+    await recordPaymentRecord(shopId, invoiceId, amount, method, reference, idempotencyKey)
+    await reload()
+  }, [shopId, reload])
+
+  const updateOrder = useCallback(async (
+    orderId: string,
+    changes: Partial<Pick<Order, 'status' | 'deliveryDate' | 'trialDate' | 'cuttingDate'>>,
+  ) => {
+    if (!shopId) throw new Error('No active shop is available for this account.')
+    await updateBookingRecord(shopId, orderId, changes)
+    await reload()
+  }, [shopId, reload])
+
+  const updateCuttingStatus = useCallback(async (
+    orderId: string,
+    garmentId: string,
+    status: OrderGarment['cuttingStatus'],
+  ) => {
+    if (!shopId) throw new Error('No active shop is available for this account.')
+    const order = orders.find((item) => item.id === orderId)
+    if (!order?.garments.some((item) => item.id === garmentId)) {
+      throw new Error('Cutting task was not found.')
+    }
+    await updateCuttingStatusRecord(shopId, garmentId, status)
+    await reload()
+  }, [shopId, orders, reload])
+
+  const saveShopSettings = useCallback(async (nextSettings: ShopSettings) => {
+    if (!shopId) throw new Error('No active shop is available for this account.')
+    if (shopRole !== 'owner') throw new Error('Only the administrator can update shop settings.')
+    await saveShopSettingsRecord(shopId, nextSettings)
+    setSettings(nextSettings)
+    setBusinessData((current) => current ? { ...current, settings: nextSettings } : current)
+  }, [shopId, shopRole])
+
+  const value = useMemo(() => ({
+    customers,
+    orders,
+    measurementVersions,
+    settings,
+    setSettings,
+    shopId,
+    shopRole,
+    loading,
+    error,
+    reload,
+    saveBooking,
+    saveMeasurements,
+    updateCustomer,
+    recordPayment,
+    updateOrder,
+    updateCuttingStatus,
+    saveShopSettings,
+  }), [
+    customers, orders, measurementVersions, settings, shopId, shopRole, loading, error, reload,
+    saveBooking, saveMeasurements, updateCustomer, recordPayment, updateOrder, updateCuttingStatus,
+    saveShopSettings,
+  ])
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>
+}

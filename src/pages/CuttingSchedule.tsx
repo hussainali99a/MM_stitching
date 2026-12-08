@@ -8,11 +8,25 @@ export default function CuttingSchedule() {
   const [date, setDate] = useState(kolkataToday())
   const [saveError, setSaveError] = useState('')
   const today = kolkataToday()
+  const customersById = useMemo(
+    () => new Map(customers.map(customer => [customer.id, customer])),
+    [customers]
+  )
+
+  const [page, setPage] = useState(1)
+
   const tasks = useMemo(() => orders.flatMap((order) => order.garments.map((garment) => {
-    const customer = customers.find((item) => item.id === order.customerId)
+    const customer = customersById.get(order.customerId)
     return { order, garment, customerName: customer ? `${customer.firstName} ${customer.surname}` : 'Unknown', mobile: customer?.mobile || '—' }
-  })).filter((task) => task.order.status !== 'Cancelled'), [orders, customers])
+  })).filter((task) => !['Cancelled', 'Delivered'].includes(task.order.status)), [orders, customersById])
   const visible = tasks.filter((task) => !date || task.order.cuttingDate === date).sort((a, b) => a.order.cuttingDate.localeCompare(b.order.cuttingDate))
+  const totalPages = Math.max(1, Math.ceil(visible.length / 50))
+  const currentPage = Math.min(page, totalPages)
+  const visibleRows = visible.slice(
+    (currentPage - 1) * 50,
+    currentPage * 50
+  )
+
   const scheduledToday = tasks.filter((task) => task.order.cuttingDate === today && task.garment.cuttingStatus === 'Pending').length
   const pending = tasks.filter((task) => task.garment.cuttingStatus === 'Pending').length
   const overdue = tasks.filter((task) => task.order.cuttingDate < today && task.garment.cuttingStatus === 'Pending').length
@@ -38,17 +52,40 @@ export default function CuttingSchedule() {
 
   return (
     <div className="page">
-      <div className="page-heading"><div><span className="eyebrow">Workshop</span><h2>Daily Cutting Schedule</h2></div><div className="date-filter"><CalendarDays size={17} /><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div></div>
+      <div className="page-heading"><div><span className="eyebrow">Workshop</span><h2>Daily Cutting Schedule</h2></div><div className="date-filter"><CalendarDays size={17} /><input type="date" value={date} onChange={(e) => { setDate(e.target.value); setPage(1) }} /></div></div>
       <section className="summary-grid five">{cards.map(({ label, value, icon: Icon, tone }) => <article className="summary-card" key={label}><div className={`summary-icon ${tone}`}><Icon size={19} /></div><div><span>{label}</span><strong>{value}</strong></div></article>)}</section>
       <section className="panel">
         {saveError && <div className="alert error" role="alert">{saveError}</div>}
-        <div className="table-wrap"><table><thead><tr><th>Complete</th><th>Customer</th><th>Mobile</th><th>Slip</th><th>Garment</th><th>Delivery</th><th>Cutting</th><th>Status</th></tr></thead><tbody>{visible.map((task) => {
+        <div className="table-wrap"><table><thead><tr><th>Complete</th><th>Customer</th><th>Mobile</th><th>Slip</th><th>Garment</th><th>Delivery</th><th>Cutting</th><th>Status</th></tr></thead><tbody>{visibleRows.map((task) => {
           const overdueTask = task.order.cuttingDate < today && task.garment.cuttingStatus === 'Pending'
           const todayTask = task.order.cuttingDate === today && task.garment.cuttingStatus === 'Pending'
           const status = task.garment.cuttingStatus === 'Completed' ? 'Completed' : overdueTask ? 'Overdue' : todayTask ? "Today's Pending" : 'Upcoming'
           const tone = task.garment.cuttingStatus === 'Completed' ? 'green' : overdueTask ? 'red' : todayTask ? 'amber' : 'gray'
           return <tr key={task.garment.id}><td><input type="checkbox" checked={task.garment.cuttingStatus === 'Completed'} onChange={(e) => toggle(task.order.id, task.garment.id, e.target.checked)} aria-label={`Complete ${task.garment.name} cutting`} /></td><td><strong>{task.customerName}</strong></td><td>{task.mobile}</td><td>{task.order.slipNumber}</td><td>{task.garment.name}</td><td>{formatDate(task.order.deliveryDate)}</td><td>{formatDate(task.order.cuttingDate)}</td><td><span className={`status ${tone}`}>{status}</span></td></tr>
         })}</tbody></table></div>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12,
+          paddingTop: 16
+        }}>
+          <span>{visible.length.toLocaleString('en-IN')} cutting tasks</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button className="secondary"
+              disabled={currentPage <= 1}
+              onClick={() => setPage(currentPage - 1)}>
+              Previous
+            </button>
+            <span>{currentPage} / {totalPages}</span>
+            <button className="secondary"
+              disabled={currentPage >= totalPages}
+              onClick={() => setPage(currentPage + 1)}>
+              Next
+            </button>
+          </div>
+        </div>
         {visible.length === 0 && <div className="empty-state"><CalendarDays size={28} /><h3>No cutting work on this date</h3><p>Try another date or select today.</p></div>}
       </section>
     </div>
