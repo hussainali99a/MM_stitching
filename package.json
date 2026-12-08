@@ -6,10 +6,16 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint",
-    "preview": "vite preview"
+    "lint": "oxlint src",
+    "test": "node --test",
+    "preview": "vite preview",
+    "env:check": "node --env-file=.env.local scripts/check-supabase-env.mjs",
+    "db:migrations": "supabase migration list --remote",
+    "db:provision-owner": "node scripts/provision-initial-shop.mjs",
+    "db:push": "supabase db push --remote"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",
@@ -23,6 +29,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "oxlint": "^1.94.0",
+    "supabase": "^3.5.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"

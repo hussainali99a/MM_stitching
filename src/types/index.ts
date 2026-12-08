@@ -6,6 +6,7 @@ export type MeasurementUnit = 'Inches' | 'Centimeters'
 
 export interface Customer {
   id: string
+  serialNumber: number
   firstName: string
   surname: string
   mobile: string
@@ -20,6 +21,9 @@ export interface MeasurementField {
 
 export interface MeasurementVersion {
   id: string
+  customerId: string
+  garmentTypeId: string
+  versionNumber: number
   garmentName: string
   mode: MeasurementMode
   unit: MeasurementUnit
@@ -39,23 +43,39 @@ export interface OrderGarment {
   fitting: Fitting
   instructions: string
   buttonOption?: 'Normal Button' | 'Fancy Button' | 'Clip Button'
+  makkhi: boolean
+  embroidery: boolean
+  customizationNotes: string
   cuttingStatus: CuttingStatus
   measurementVersionId: string
 }
 
+export interface PaymentRecord {
+  id: string
+  amount: number
+  method: string
+  reference: string
+  receivedAt: string
+}
+
 export interface Payment {
   total: number
+  discount: number
   advance: number
   balance: number
   status: 'Paid' | 'Partial' | 'Pending'
+  history: PaymentRecord[]
 }
 
 export interface Order {
   id: string
+  invoiceId: string
   slipNumber: string
+  billBookNumber: string
   customerId: string
   bookingDate: string
   deliveryDate: string
+  trialDate: string | null
   cuttingDate: string
   status: OrderStatus
   garments: OrderGarment[]

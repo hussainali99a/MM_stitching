@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { Plus, Users, ClipboardList, Clock3, AlertTriangle, Scissors, CheckCircle2, IndianRupee, CalendarDays } from 'lucide-react'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/appContext'
 import { addDays, formatDate, kolkataToday } from '../utils/dates'
 
 export default function Dashboard() {
@@ -16,6 +16,7 @@ export default function Dashboard() {
   const overdueCutting = allTasks.filter(({ order, garment }) => order.cuttingDate < today && garment.cuttingStatus === 'Pending' && order.status !== 'Cancelled')
   const ready = orders.filter((order) => order.status === 'Ready')
   const outstanding = orders.reduce((sum, order) => sum + (order.status !== 'Cancelled' ? order.payment.balance : 0), 0)
+  const revenue = orders.reduce((sum, order) => sum + order.payment.advance, 0)
 
   const cards = [
     { label: 'Total Customers', value: customers.length, icon: Users, tone: 'blue' },
@@ -27,6 +28,7 @@ export default function Dashboard() {
     { label: 'Overdue Cutting', value: overdueCutting.length, icon: AlertTriangle, tone: 'red' },
     { label: 'Ready Orders', value: ready.length, icon: CheckCircle2, tone: 'green' },
     { label: 'Outstanding', value: `₹${outstanding.toLocaleString('en-IN')}`, icon: IndianRupee, tone: 'gold' },
+    { label: 'Payments Collected', value: `₹${revenue.toLocaleString('en-IN')}`, icon: IndianRupee, tone: 'green' },
   ]
 
   const customerName = (customerId: string) => {

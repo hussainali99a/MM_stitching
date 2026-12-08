@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { LayoutDashboard, UserPlus, Users, ClipboardList, CalendarDays, Ruler, Settings, LogOut, Menu, X, Scissors, ChevronLeft } from 'lucide-react'
+import { useAuth } from '../../context/authContext'
+import { useApp } from '../../context/appContext'
 
 const navItems = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -25,9 +27,29 @@ const titles: Record<string, string> = {
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
   const location = useLocation()
   const navigate = useNavigate()
+  const { user, signOut } = useAuth()
+  const { shopId, shopRole, loading, error, reload, settings } = useApp()
   const title = location.pathname.startsWith('/customers/') ? 'Customer Profile' : titles[location.pathname] || 'M.M Stitching'
+
+  async function logout() {
+    try {
+      await signOut()
+      navigate('/login', { replace: true })
+    } catch (signOutError) {
+      setLogoutError(signOutError instanceof Error ? signOutError.message : 'Unable to sign out.')
+    }
+  }
+
+  if (loading) return <div className="loading-screen" role="status">Loading shop data…</div>
+  if (error) {
+    return <div className="page"><div className="alert error" role="alert">Unable to load shop data: {error}</div><button className="secondary" onClick={() => void reload()}>Retry</button><button className="text-button" onClick={() => void logout()}>Sign out</button></div>
+  }
+  if (!shopId) {
+    return <div className="page"><section className="panel"><span className="eyebrow">Shop access</span><h2>This account has no active shop membership</h2><p>Ask an owner to send an invitation to this email address.</p>{logoutError && <div className="alert error" role="alert">{logoutError}</div>}<button className="secondary" onClick={() => void logout()}>Sign out</button></section></div>
+  }
 
   return (
     <div className={`app-shell ${collapsed ? 'is-collapsed' : ''}`}>
@@ -38,13 +60,13 @@ export default function AppLayout() {
           <button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={20} /></button>
         </div>
         <nav className="side-nav" aria-label="Primary navigation">
-          {navItems.map(({ to, label, icon: Icon }) => (
+          {navItems.filter(({ to }) => shopRole === 'owner' || to !== '/settings').map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} onClick={() => setMobileOpen(false)}>
               <Icon size={20} /><span>{label}</span>
             </NavLink>
           ))}
         </nav>
-        <button className="nav-item logout" onClick={() => navigate('/login')}>
+        <button className="nav-item logout" onClick={() => void logout()}>
           <LogOut size={20} /><span>Logout</span>
         </button>
         <button className="collapse-button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
@@ -56,8 +78,9 @@ export default function AppLayout() {
         <header className="topbar">
           <button className="menu-button" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={22} /></button>
           <h1>{title}</h1>
-          <div className="profile"><div className="avatar">AM</div><div><strong>Admin</strong><span>Shop Owner</span></div></div>
+          <div className="profile"><div className="avatar">{(user?.email || 'U').charAt(0).toUpperCase()}</div><div><strong>{settings.shopName || 'M.M Stitching'}</strong><span>{shopRole === 'owner' ? 'Owner' : 'Staff'} · {user?.email}</span></div></div>
         </header>
+        {logoutError && <div className="alert error" role="alert">{logoutError}</div>}
         <main className="content"><Outlet /></main>
       </div>
     </div>
