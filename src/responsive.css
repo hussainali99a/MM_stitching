@@ -101,6 +101,22 @@
     white-space: nowrap;
   }
 
+  .topbar .profile {
+    min-width: 0;
+  }
+
+  .topbar .profile div:last-child {
+    min-width: 0;
+    max-width: 180px;
+  }
+
+  .topbar .profile strong,
+  .topbar .profile span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .summary-grid,
   .summary-grid.five {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -128,6 +144,10 @@
 }
 
 @media (max-width: 900px) {
+  .topbar .profile div:last-child {
+    display: none;
+  }
+
   .form-grid.three,
   .form-grid.four {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -386,6 +406,10 @@
   .panel,
   .booking-section {
     padding: 12px;
+  }
+
+  .table-wrap {
+    margin-right: -12px;
   }
 
   .garment-grid {
