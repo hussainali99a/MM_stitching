@@ -17,6 +17,72 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.measurement-card,
+.measurement-header,
+.measurement-title,
+.measurement-body,
+.measurement-fields {
+  min-width: 0;
+}
+
+.measurement-header {
+  height: auto;
+  min-height: 58px;
+  gap: 8px;
+}
+
+.measurement-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.measurement-title > div {
+  min-width: 0;
+}
+
+.measurement-title strong {
+  overflow-wrap: anywhere;
+}
+
+.measurement-fields label,
+.unit-input {
+  min-width: 0;
+}
+
+.unit-input {
+  width: 100%;
+}
+
+.unit-input input {
+  flex: 1;
+  width: 0;
+  padding-right: 6px;
+  padding-left: 6px;
+}
+
+.fitting-options,
+.button-options {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.fitting-options legend,
+.button-options legend {
+  flex: 0 0 100%;
+}
+
+.fitting-options > .option,
+.button-options > .option {
+  flex: 1 1 120px;
+  min-height: 40px;
+  white-space: normal;
+}
+
+.fitting-options > label.remember {
+  flex: 0 1 auto;
+}
+
 @media (max-width: 1100px) {
   .page {
     padding-right: 20px;
@@ -162,6 +228,34 @@
     padding: 14px;
   }
 
+  .measurement-header {
+    padding: 10px;
+  }
+
+  .measurement-header .icon-button {
+    flex: none;
+    width: 40px;
+    height: 40px;
+  }
+
+  .measurement-title .garment-svg {
+    width: 32px;
+    height: 36px;
+  }
+
+  .measurement-title span {
+    overflow-wrap: anywhere;
+  }
+
+  .measurement-body {
+    padding: 12px;
+  }
+
+  .measurement-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
   .panel-header {
     align-items: flex-start;
     flex-wrap: wrap;
@@ -296,6 +390,11 @@
 
   .garment-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .measurement-fields,
+  .mini-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .summary-card {
