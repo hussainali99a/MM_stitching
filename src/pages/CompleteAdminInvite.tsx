@@ -41,7 +41,7 @@ export default function CompleteAdminInvite() {
   return (
     <div className="login-page">
       <form className="login-card" onSubmit={submit}>
-        <div className="login-brand mm-login-brand"><img src="/branding/brand-logo.png" alt="MM Stitching Art Tailour" /></div>
+        <div className="login-brand mm-login-brand"><img src="/branding/brand-logo.png" alt="MM Stitching Art Tailor" /></div>
         <h2>Complete your invitation</h2>
         {user ? (
           <>

@@ -77,7 +77,7 @@ export default function AppLayout() {
       <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
         <div className="brand">
           <img className="mm-brand-icon" src="/branding/brand-icon.png" alt="MM Stitching Art" />
-          <img className="mm-brand-horizontal" src="/branding/brand-logo.png" alt="MM Stitching Art Tailour" />
+          <img className="mm-brand-horizontal" src="/branding/brand-logo.png" alt="MM Stitching Art Tailor" />
           <button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={20} /></button>
         </div>
         <nav className="side-nav" aria-label="Primary navigation">

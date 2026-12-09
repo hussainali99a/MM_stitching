@@ -59,7 +59,7 @@ export default function Login() {
   return (
     <div className="login-page">
       <form className="login-card" onSubmit={recoveryMode ? sendRecovery : submit}>
-        <div className="login-brand mm-login-brand"><img src="/branding/brand-logo.png" alt="MM Stitching Art Tailour" /></div>
+        <div className="login-brand mm-login-brand"><img src="/branding/brand-logo.png" alt="MM Stitching Art Tailor" /></div>
         <h2>{recoveryMode ? 'Reset your password' : 'Shop Login'}</h2>
         <p>{recoveryMode ? 'We will email a secure password reset link to your account.' : 'Sign in with an invited email and password'}</p>
         {configurationError && <div className="alert error" role="alert">{configurationError}</div>}
