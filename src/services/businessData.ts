@@ -143,11 +143,72 @@ export async function acceptAdminInvitation(): Promise<string | null> {
   return data
 }
 
-export async function inviteMember(email: string, role: ShopRole): Promise<void> {
-  const { error } = await getSupabaseClient().functions.invoke('invite-admin', {
-    body: { email, role },
-  })
-  throwOnError(error)
+export async function inviteMember(
+  email: string,
+  role: ShopRole
+): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .functions.invoke('invite-admin', {
+      body: {
+        email: email.trim().toLowerCase(),
+        role,
+      },
+    })
+
+  if (!error) return
+
+  const context = (
+    error as { context?: unknown }
+  ).context
+
+  if (context instanceof Response) {
+    const status = context.status
+
+    let message = ''
+
+    try {
+      const body = await context.clone().json()
+      if (typeof body?.error === 'string') {
+        message = body.error
+      }
+    } catch {
+      // Use a safe fallback for non-JSON responses.
+    }
+
+    const knownMessages: Record<number, string> = {
+      400: 'Enter a valid email address and role.',
+      401: 'Your session has expired. Sign in again.',
+      403: 'Invitation access denied. Check administrator permissions and application URL.',
+      404: 'The invitation service is unavailable.',
+      409: 'This email already has an account or pending invitation.',
+      429: 'Too many requests. Please try again later.',
+      500: 'The invitation service encountered a configuration or server error.',
+      502: 'The invitation email could not be sent. Check email delivery settings.',
+    }
+
+    const safeMessages = [
+      'An account already exists for this email address',
+      'An invitation is already pending for this email address',
+      'This application origin is not allowed.',
+      'Your session is invalid or expired. Sign in again.',
+      'Only an active administrator can invite accounts.',
+      'Enter a valid email address',
+      'Invitation role is invalid',
+    ]
+
+    throw new Error(
+      `Invitation failed (${status}): ${
+        safeMessages.includes(message)
+          ? message
+          : knownMessages[status] ??
+            'The invitation service returned an unexpected response.'
+      }`
+    )
+  }
+
+  throw new Error(
+    'Unable to reach the invitation service. Check your internet connection and application origin.'
+  )
 }
 
 export async function bootstrapInitialAdmin(): Promise<string | null> {

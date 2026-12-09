@@ -189,3 +189,109 @@
 @media(max-width:820px){
   .dashboard-clock{min-width:0;margin:0;padding:0;border-left:0}
 }
+
+/* MM STITCHING ART BRANDING V1.1 */
+
+.sidebar .brand {
+    gap: 8px;
+    padding: 10px 12px;
+    box-sizing: border-box;
+}
+
+.mm-brand-horizontal {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: 52px;
+    object-fit: contain;
+    background: #ffffff;
+    border-radius: 7px;
+    padding: 4px;
+    box-sizing: border-box;
+    flex: 1;
+}
+
+.mm-brand-icon {
+    display: none;
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 3px;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+.is-collapsed .sidebar:not(.mobile-open) .mm-brand-horizontal {
+    display: none;
+}
+
+.is-collapsed .sidebar:not(.mobile-open) .mm-brand-icon {
+    display: block;
+}
+
+.is-collapsed .sidebar:not(.mobile-open) .brand {
+    justify-content: center;
+    padding: 8px;
+}
+
+.sidebar .mobile-close {
+    flex-shrink: 0;
+}
+
+.mm-login-brand {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #ffffff;
+    padding: 12px;
+    border-radius: 8px;
+    box-sizing: border-box;
+}
+
+.mm-login-brand img {
+    display: block;
+    width: 100%;
+    max-width: 340px;
+    height: auto;
+    object-fit: contain;
+}
+
+:root[data-theme="dark"] .mm-brand-horizontal,
+:root[data-theme="dark"] .mm-brand-icon,
+:root[data-theme="dark"] .mm-login-brand {
+    background: #ffffff;
+}
+
+@media (max-width: 768px) {
+    .sidebar.mobile-open .mm-brand-horizontal {
+        display: block;
+    }
+
+    .sidebar.mobile-open .mm-brand-icon {
+        display: none;
+    }
+
+    .mm-login-brand {
+        padding: 6px;
+    }
+}
+
+/* END MM STITCHING ART BRANDING */
+
+/* DASHBOARD WEEKDAY */
+
+.dashboard-clock .dashboard-clock-day {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: inherit;
+    text-align: center;
+    letter-spacing: 0.2px;
+}
+
+/* END DASHBOARD WEEKDAY */

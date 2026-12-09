@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, UserPlus, Users, ClipboardList, CalendarDays, Ruler, Settings, LogOut, Menu, X, Scissors, ChevronLeft, ChartNoAxesCombined, RefreshCw, Moon, Sun } from 'lucide-react'
+import { LayoutDashboard, UserPlus, Users, ClipboardList, CalendarDays, Ruler, Settings, LogOut, Menu, X, ChevronLeft, ChartNoAxesCombined, RefreshCw, Moon, Sun } from 'lucide-react'
 import { useAuth } from '../../context/authContext'
 import { useApp } from '../../context/appContext'
 
@@ -76,8 +76,8 @@ export default function AppLayout() {
     <div className={`app-shell ${collapsed ? 'is-collapsed' : ''}`}>
       <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
         <div className="brand">
-          <div className="brand-mark"><Scissors size={22} /></div>
-          <div className="brand-text"><strong>M.M Stitching</strong><span>Tailoring Studio</span></div>
+          <img className="mm-brand-icon" src="/branding/brand-icon.png" alt="MM Stitching Art" />
+          <img className="mm-brand-horizontal" src="/branding/brand-logo.png" alt="MM Stitching Art Tailour" />
           <button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={20} /></button>
         </div>
         <nav className="side-nav" aria-label="Primary navigation">

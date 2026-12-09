@@ -66,6 +66,12 @@ export default function Dashboard() {
         <div className="dashboard-clock" aria-label="Current shop time">
           <span className="eyebrow"><Clock3 size={14} /> Shop time</span>
           <time dateTime={clockNow.toISOString()}>{clockTime}</time>
+          <strong className="dashboard-clock-day">
+            {new Intl.DateTimeFormat('en-IN', {
+              weekday: 'long',
+              timeZone: 'Asia/Kolkata',
+            }).format(clockNow)}
+          </strong>
           <span>{formatDate(today)} · IST</span>
         </div>
         <div className="quick-actions">

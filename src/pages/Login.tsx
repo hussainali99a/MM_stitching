@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, Scissors } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../context/authContext'
 import { getSupabaseConfigurationError } from '../lib/supabase'
 
@@ -59,7 +59,7 @@ export default function Login() {
   return (
     <div className="login-page">
       <form className="login-card" onSubmit={recoveryMode ? sendRecovery : submit}>
-        <div className="login-brand"><div className="brand-mark"><Scissors size={24} /></div><div><strong>M.M Stitching</strong><span>Shop Management</span></div></div>
+        <div className="login-brand mm-login-brand"><img src="/branding/brand-logo.png" alt="MM Stitching Art Tailour" /></div>
         <h2>{recoveryMode ? 'Reset your password' : 'Shop Login'}</h2>
         <p>{recoveryMode ? 'We will email a secure password reset link to your account.' : 'Sign in with an invited email and password'}</p>
         {configurationError && <div className="alert error" role="alert">{configurationError}</div>}

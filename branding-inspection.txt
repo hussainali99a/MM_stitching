@@ -1,0 +1,663 @@
+﻿
+========== src\components\layout\AppLayout.tsx ==========
+import { useLayoutEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { LayoutDashboard, UserPlus, Users, ClipboardList, CalendarDays, Ruler, Settings, LogOut, Menu, X, Scissors, ChevronLeft, ChartNoAxesCombined, RefreshCw, Moon, Sun } from 'lucide-react'
+import { useAuth } from '../../context/authContext'
+import { useApp } from '../../context/appContext'
+
+const navItems = [
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/booking', label: 'New Booking', icon: UserPlus },
+  { to: '/customers', label: 'Customers', icon: Users },
+  { to: '/orders', label: 'Orders', icon: ClipboardList },
+  { to: '/cutting', label: 'Daily Cutting', icon: CalendarDays },
+  { to: '/measurements', label: 'Measurements', icon: Ruler },
+  { to: '/reports', label: 'Reports', icon: ChartNoAxesCombined },
+  { to: '/settings', label: 'Settings', icon: Settings },
+]
+
+const titles: Record<string, string> = {
+  '/dashboard': 'Dashboard',
+  '/booking': 'New Booking',
+  '/customers': 'Customers',
+  '/orders': 'Orders',
+  '/cutting': 'Daily Cutting Schedule',
+  '/measurements': 'Measurements',
+  '/reports': 'Reports',
+  '/settings': 'Settings',
+}
+
+export default function AppLayout() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => (
+    window.localStorage.getItem('mm-stitching-theme') === 'dark' ? 'dark' : 'light'
+  ))
+  const [collapsed, setCollapsed] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
+  const [refreshing, setRefreshing] = useState(false)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { user, signOut } = useAuth()
+  const { shopId, shopRole, loading, error, reload, settings } = useApp()
+  const title = location.pathname.startsWith('/customers/') ? 'Customer Profile' : titles[location.pathname] || 'M.M Stitching'
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme
+    window.localStorage.setItem('mm-stitching-theme', theme)
+  }, [theme])
+
+  async function logout() {
+    try {
+      await signOut()
+      navigate('/login', { replace: true })
+    } catch (signOutError) {
+      setLogoutError(signOutError instanceof Error ? signOutError.message : 'Unable to sign out.')
+    }
+  }
+
+  async function refreshRecords() {
+    if (refreshing) return
+    setRefreshing(true)
+    try {
+      await reload()
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
+  if (loading) return <div className="loading-screen" role="status">Loading shop dataâ€¦</div>
+  if (error) {
+    return <div className="page"><div className="alert error" role="alert">Unable to load shop data: {error}</div><button className="secondary" onClick={() => void reload()}>Retry</button><button className="text-button" onClick={() => void logout()}>Sign out</button></div>
+  }
+  if (!shopId) {
+    return <div className="page"><section className="panel"><span className="eyebrow">Shop access</span><h2>This account has no active shop membership</h2><p>Ask an owner to send an invitation to this email address.</p>{logoutError && <div className="alert error" role="alert">{logoutError}</div>}<button className="secondary" onClick={() => void logout()}>Sign out</button></section></div>
+  }
+
+  return (
+    <div className={`app-shell ${collapsed ? 'is-collapsed' : ''}`}>
+      <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
+        <div className="brand">
+          <div className="brand-mark"><Scissors size={22} /></div>
+          <div className="brand-text"><strong>M.M Stitching</strong><span>Tailoring Studio</span></div>
+          <button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={20} /></button>
+        </div>
+        <nav className="side-nav" aria-label="Primary navigation">
+          {navItems.filter(({ to }) => shopRole === 'owner' || !['/settings', '/reports'].includes(to)).map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} onClick={() => setMobileOpen(false)}>
+              <Icon size={20} /><span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <button className="nav-item logout" onClick={() => void logout()}>
+          <LogOut size={20} /><span>Logout</span>
+        </button>
+        <button className="collapse-button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+          <ChevronLeft size={18} />
+        </button>
+      </aside>
+      {mobileOpen && <button className="drawer-overlay" onClick={() => setMobileOpen(false)} aria-label="Close navigation overlay" />}
+      <div className="main-shell">
+        <header className="topbar">
+          <button className="menu-button" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={22} /></button>
+          <h1>{title}</h1>
+          <div className="profile"><div className="avatar">{(user?.email || 'U').charAt(0).toUpperCase()}</div><div><strong>{settings.shopName || 'M.M Stitching'}</strong><span>{shopRole === 'owner' ? 'Owner' : 'Staff'} Â· {user?.email}</span></div></div>
+          <button type="button" className="secondary refresh-button" onClick={() => void refreshRecords()} disabled={refreshing} aria-label="Refresh records" title="Refresh records">
+            <RefreshCw size={16} className={refreshing ? 'refresh-icon spinning' : 'refresh-icon'} />
+            <span>{refreshing ? 'Refreshingâ€¦' : 'Refresh'}</span>
+          </button>
+          <button type="button" className="secondary theme-toggle" onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>
+            {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+            <span>{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
+          </button>
+        </header>
+        {logoutError && <div className="alert error" role="alert">{logoutError}</div>}
+        <main className="content"><Outlet /></main>
+      </div>
+    </div>
+  )
+}
+
+
+========== src\pages\Login.tsx ==========
+import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Eye, EyeOff, Scissors } from 'lucide-react'
+import { useAuth } from '../context/authContext'
+import { getSupabaseConfigurationError } from '../lib/supabase'
+
+export default function Login() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [show, setShow] = useState(false)
+  const [recoveryMode, setRecoveryMode] = useState(false)
+  const [recoverySent, setRecoverySent] = useState(false)
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const { user, loading, error: authError, signIn, sendPasswordRecovery } = useAuth()
+  const navigate = useNavigate()
+  const configurationError = getSupabaseConfigurationError()
+
+  useEffect(() => {
+    if (!loading && user) navigate('/dashboard', { replace: true })
+  }, [loading, user, navigate])
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!email.trim() || !password) {
+      setError('Enter your email address and password.')
+      return
+    }
+    setSubmitting(true)
+    setError('')
+    try {
+      await signIn(email.trim(), password)
+    } catch (authError) {
+      setError(authError instanceof Error ? authError.message : 'Sign in failed.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function sendRecovery(event: FormEvent) {
+    event.preventDefault()
+    if (!email.trim()) {
+      setError('Enter your account email address.')
+      return
+    }
+    setSubmitting(true)
+    setError('')
+    setRecoverySent(false)
+    try {
+      await sendPasswordRecovery(email.trim())
+      setRecoverySent(true)
+    } catch (recoveryError) {
+      setError(recoveryError instanceof Error ? recoveryError.message : 'Password recovery could not be sent.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="login-page">
+      <form className="login-card" onSubmit={recoveryMode ? sendRecovery : submit}>
+        <div className="login-brand"><div className="brand-mark"><Scissors size={24} /></div><div><strong>M.M Stitching</strong><span>Shop Management</span></div></div>
+        <h2>{recoveryMode ? 'Reset your password' : 'Shop Login'}</h2>
+        <p>{recoveryMode ? 'We will email a secure password reset link to your account.' : 'Sign in with an invited email and password'}</p>
+        {configurationError && <div className="alert error" role="alert">{configurationError}</div>}
+        {(error || authError) && <div className="alert error" role="alert">{error || authError}</div>}
+        {recoverySent && <div className="alert success" role="status">If this email has an account, a password reset link has been sent.</div>}
+        <label>Email address<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter email address" autoComplete="email" required /></label>
+        {!recoveryMode && <label>Password<div className="password-input"><input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter password" autoComplete="current-password" required /><button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'}>{show ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></label>}
+        <button className="primary full" type="submit" disabled={submitting || loading || Boolean(configurationError)}>{submitting ? 'Please waitâ€¦' : recoveryMode ? 'Send reset link' : 'Login'}</button>
+        <button className="text-button" type="button" onClick={() => { setRecoveryMode(!recoveryMode); setError(''); setRecoverySent(false) }}>{recoveryMode ? 'Back to login' : 'Forgot password?'}</button>
+        {!recoveryMode && <p className="auth-note">Access is invitation-only. Ask an owner to invite your email address.</p>}
+      </form>
+    </div>
+  )
+}
+
+
+========== index.html ==========
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>mm-stitching</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
+
+========== capacitor.config.ts ==========
+import type { CapacitorConfig } from '@capacitor/cli';
+
+const config: CapacitorConfig = {
+  appId: 'com.mmstitchingart.app',
+  appName: 'MM STITCHING ART',
+  webDir: 'dist'
+};
+
+export default config;
+
+
+========== android\app\build.gradle ==========
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
+android {
+    namespace = "com.mmstitchingart.app"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.mmstitchingart.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            storeFile file('D:/MM_stitching_signing/mm-stitching-release.p12')
+            storePassword System.getenv('MM_SIGNING_PASSWORD')
+            keyAlias 'mmstitching'
+            keyPassword System.getenv('MM_SIGNING_PASSWORD')
+            storeType 'PKCS12'
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+
+========== android\app\src\main\AndroidManifest.xml ==========
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+    </application>
+
+    <!-- Permissions -->
+
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>
+
+
+========== BRANDING REFERENCES ==========
+
+  src\App.css:2:.app-shell.is-collapsed { grid-template-columns:78px minmax(0,1fr); }
+  src\App.css:3:.sidebar { position:sticky; top:0; height:100vh; background:var(--navy); color:#dfe6ef; display:flex; flex-direction:column; z-index:40; transition:width .2s; }
+  src\App.css:4:.brand { height:72px; display:flex; align-items:center; gap:10px; padding:0 18px; border-bottom:1px solid rgba(255,255,255,.08); }
+> src\App.css:5:.brand-mark { width:38px;height:38px;border-radius:8px;background:var(--gold);color:white;display:grid;place-items:center;flex:none; }
+> src\App.css:6:.brand-text,.login-brand div:last-child { display:flex; flex-direction:column; line-height:1.2; }
+> src\App.css:7:.brand-text strong { color:white;font-size:15px }.brand-text span { color:#aab5c4;font-size:11px;margin-top:3px }
+  src\App.css:8:.side-nav { padding:18px 10px; display:flex; flex-direction:column; gap:4px; }
+  src\App.css:9:.nav-item { height:44px; border:0;border-radius:7px;background:transparent;color:#bfc9d6;text-decoration:none;display:flex;align-items:center;gap:12px;padding:0 12px;font-size:14px;font-weight:650;width:100%; }
+  src\App.css:10:.nav-item:hover,.nav-item.active { background:rgba(255,255,255,.09);color:white }.nav-item.active { box-shadow:inset 3px 0 var(--gold) }
+> src\App.css:11:.logout { margin-top:auto;margin-bottom:58px }.collapse-button { position:absolute;right:-13px;bottom:24px;width:26px;height:26px;border:1px solid 
+var(--border);border-radius:50%;background:white;color:var(--navy);display:grid;place-items:center;box-shadow:0 2px 8px rgba(20,30,45,.12) }
+  src\App.css:12:.main-shell { min-width:0 }.topbar { height:72px;background:white;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;padding:0 28px;position:sticky;top:0;z-index:30 }
+  src\App.css:13:.topbar h1 { font-size:20px;margin:0;color:#1d2939 }.profile { margin-left:auto;display:flex;align-items:center;gap:9px }.profile div:last-child { display:flex;flex-direction:column }.profile strong{font-size:13px}.profile 
+span{font-size:11px;color:#7a8493}.avatar,.profile-avatar { width:38px;height:38px;border-radius:50%;background:#eae4d7;color:#5d4a2b;display:grid;place-items:center;font-size:12px;font-weight:800 
+}.refresh-button{white-space:nowrap}.refresh-icon.spinning{animation:refresh-spin .8s linear infinite}@keyframes refresh-spin{to{transform:rotate(360deg)}}
+  src\App.css:14:.menu-button,.mobile-close { display:none }.content { min-width:0 }.page { padding:24px 28px 40px;max-width:1600px;margin:auto }.page-heading { display:flex;align-items:center;justify-content:space-between;margin-bottom:18px 
+}.page-heading h2,.profile-header h2 { margin:3px 0 0;font-size:24px;color:#1d2939 }.eyebrow { text-transform:uppercase;letter-spacing:.09em;font-size:10px;font-weight:800;color:#9b7a43 }
+  src\App.css:15:.primary,.secondary { border-radius:7px;height:42px;padding:0 15px;border:1px solid transparent;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:750;font-size:13px }.primary{background:var(--navy);col
+or:white}.primary:hover{background:#263a56}.secondary{background:white;border-color:#dcd8ce;color:#344154}.secondary:disabled{opacity:.55;cursor:not-allowed}.full{width:100%}.text-button{border:0;background:transparent;color:#9a7440;font-weight:750;d
+isplay:inline-flex;align-items:center;gap:5px;padding:5px}.icon-button{width:34px;height:34px;border:1px solid 
+#dedbd2;border-radius:7px;background:white;display:inline-grid;place-items:center;color:#596273}.back-button{border:0;background:transparent;color:#697386;display:flex;align-items:center;gap:6px;margin-bottom:16px}
+  src\App.css:16:.welcome { min-height:118px;border:1px solid var(--border);border-radius:10px;background:linear-gradient(105deg,#fff 60%,#f3ede1);display:flex;align-items:center;justify-content:space-between;padding:20px 24px;margin-bottom:16px 
+}.welcome h2{margin:4px 0;font-size:22px}.welcome p{margin:0;color:#7a8493;font-size:13px}.quick-actions,.heading-actions{display:flex;gap:8px}
+  src\App.css:17:.summary-grid { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px }.summary-grid.five{grid-template-columns:repeat(5,minmax(0,1fr))}.summary-card{min-height:76px;background:white;border:1px solid 
+var(--border);border-radius:9px;display:flex;align-items:center;gap:10px;padding:12px}.summary-card div:last-child{display:flex;flex-direction:column}.summary-card span{color:#7a8493;font-size:11px}.summary-card strong{font-size:20px;color:#263244}.s
+ummary-icon{width:38px;height:38px;border-radius:8px;display:grid;place-items:center}.summary-icon.blue{background:#edf3fa;color:#3e668f}.summary-icon.gold{background:#f4eddf;color:#9a7440}.summary-icon.amber{background:#fff1d9;color:#b67821}.summary
+-icon.red{background:#fdebea;color:#c34e48}.summary-icon.green{background:#e7f2eb;color:#3d805a}
+  src\App.css:18:.dashboard-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.panel{background:white;border:1px solid var(--border);border-radius:9px;padding:18px}.panel.wide{grid-column:span 
+1}.panel-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.panel-header h3{margin:3px 0 0;font-size:16px}.list-row{min-height:58px;border-top:1px solid #efede7;display:flex;align-items:center;gap:10px}.initial-a
+vatar{width:34px;height:34px;border-radius:50%;background:#ebe7dc;color:#695736;display:grid;place-items:center;font-weight:800;flex:none}.cut-icon{width:34px;height:34px;border-radius:7px;background:#f2eee4;display:grid;place-items:center;color:#8d7
+13e}.list-main{display:flex;flex-direction:column;min-width:0}.list-main strong{font-size:13px}.list-main span{font-size:11px;color:#7a8493}.status{border-radius:20px;padding:4px 8px;font-size:10px;font-weight:800;white-space:nowrap}.status.red{backg
+round:#fdebea;color:#b8403b}.status.amber{background:#fff1d9;color:#a2691c}.status.green{background:#e7f2eb;color:#397852}.status.gray{background:#edf0f3;color:#697386}.date-box{width:38px;height:38px;border-radius:7px;background:#edf3fa;display:flex
+;flex-direction:column;align-items:center;justify-content:center}.date-box strong{line-height:1}.date-box span{font-size:9px;color:#65758b}.empty-inline{padding:18px 5px;color:#8a929e;font-size:12px;border-top:1px solid #efede7}
+  src\App.css:19:.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:12px}th{text-align:left;color:#7a8493;font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding:10px;border-bottom:1px solid 
+#e8e5dc}td{padding:11px 10px;border-bottom:1px solid #f0eee8;vertical-align:middle}.cell-sub{display:block;color:#87909d;margin-top:2px}.action-buttons{display:flex;align-items:center;gap:5px}.customer-cell{display:flex;align-items:center;gap:8px}.fi
+lter-row{display:flex;gap:8px;margin-bottom:14px}.search-box{height:40px;max-width:360px;flex:1;display:flex;align-items:center;gap:8px;border:1px solid #ddd8cc;border-radius:7px;padding:0 10px;color:#87909d}.search-box 
+input{border:0;outline:0;width:100%;height:38px}.filter-row select,.status-select,.date-filter input{height:40px;border:1px solid #ddd8cc;border-radius:7px;background:white;padding:0 
+9px}.order-status-control{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.status-select{min-width:96px;font-weight:700;transition:background-color .15s,border-color .15s,color .15s}.status-select.status-pending{background:#fff7e8;b
+order-color:#f0d7a8;color:#8b5e18}.status-select.status-in-progress{background:#edf3fa;border-color:#c9d8e9;color:#3e668f}.status-select.status-ready{background:#e7f2eb;border-color:#bfd9c8;color:#397852}.status-select.status-delivered{background:#e7
+f2eb;border-color:#bfd9c8;color:#397852}.status-select.status-cancelled{background:#fdebea;border-color:#f1cbc8;color:#b8403b}.order-save-state{font-size:10px;font-weight:700}.order-save-state.saving{color:#9a7440}.order-save-state.saved{color:#39785
+2}.date-filter{height:40px;border:1px solid #ddd8cc;border-radius:7px;display:flex;align-items:center;padding-left:9px;gap:5px}.date-filter input{border:0;height:38px}.empty-state{text-align:center;padding:42px 10px;color:#8a929e}.empty-state 
+h3{color:#465164;margin:8px 0 3px}.empty-state p{margin:0;font-size:12px}
+> src\App.css:20:.login-page{min-height:100vh;background:#172438;display:grid;place-items:center;padding:20px}.login-card{width:min(410px,100%);background:#fff;border-radius:12px;padding:32px}.login-brand{display:flex;align-items:center;gap:10px}.log
+in-brand strong{font-size:16px}.login-brand span{font-size:11px;color:#87909d}.login-card h2{margin:24px 0 4px;font-size:24px}.login-card>p{margin:0 0 18px;color:#87909d;font-size:13px}.login-card 
+label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:750;margin-top:12px}.login-card input:not([type=checkbox]){height:46px;border:1px solid #ddd8cc;border-radius:7px;padding:0 
+12px}.password-input{position:relative}.password-input input{width:100%;padding-right:44px!important}.password-input 
+button{position:absolute;right:8px;top:8px;width:32px;height:32px;border:0;background:transparent;color:#697386}.remember{flex-direction:row!important;align-items:center;font-weight:500!important}.remember input{accent-color:var(--navy)}.login-card 
+.primary{margin-top:16px}.mock-note{display:block;text-align:center;color:#9a9fa7;margin-top:12px}.alert{border-radius:8px;padding:10px 12px;font-size:12px;margin:10px 0}.alert.error{background:#fdebea;color:#9e403b;border:1px solid 
+#f1cbc8}.alert.success{background:#e7f2eb;color:#397852;border:1px solid #bfd9c8}.alert ul{margin:5px 0 0;padding-left:18px}
+  src\App.css:21:.auth-switch{display:flex;justify-content:center;align-items:center;gap:5px;margin-top:16px;color:#697386;font-size:12px}.auth-switch 
+button{border:0;background:transparent;color:#8a6c38;font:inherit;font-weight:800;padding:4px;cursor:pointer}.auth-note{margin-top:16px!important;text-align:center}.invite-form{display:grid;grid-template-columns:minmax(0,1fr) 
+auto;align-items:end;gap:10px}.invite-form label{margin:0}.invite-form .primary{white-space:nowrap}
+  src\App.css:22:.loading-screen{min-height:100vh;display:grid;place-items:center;padding:24px;color:#697386;font-size:14px}
+  src\App.css:23:.booking-section{background:white;border:1px solid var(--border);border-radius:9px;padding:18px;margin-bottom:12px}.section-heading{display:flex;align-items:flex-start;gap:10px;margin-bottom:16px}.section-heading>span{width:28px;heig
+ht:28px;border-radius:50%;background:#ede7da;color:#846638;display:grid;place-items:center;font-size:11px;font-weight:900}.section-heading h3{margin:0;font-size:16px}.section-heading p{margin:2px 0 
+0;font-size:11px;color:#87909d}.form-grid{display:grid;gap:12px}.form-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}.form-grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}.form-grid label,.wide-field,.booking-section 
+label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:800;color:#4e5a69}.form-grid input,.form-grid select,.wide-field input,.wide-field textarea,.booking-section textarea,.booking-section label>input,.booking-section 
+label>select{width:100%;height:43px;border:1px solid #ddd8cc;border-radius:7px;background:white;padding:0 10px;color:#253448;outline:none}.booking-section textarea{height:auto;padding:10px}.form-grid input:focus,.form-grid 
+select:focus,.booking-section textarea:focus,.booking-section label>input:focus,.booking-section label>select:focus{border-color:#9b814f;box-shadow:0 0 0 3px rgba(155,129,79,.10)}b{color:#b34d48}.customer-search{height:43px;border:1px solid 
+#ddd8cc;border-radius:7px;display:flex;align-items:center;gap:8px;padding:0 10px;margin-bottom:10px;color:#87909d}.customer-search input{border:0;outline:0;height:40px;flex:1}.search-empty{font-size:11px}.search-results{border:1px solid 
+#e5e1d7;border-radius:8px;margin:-4px 0 12px;background:white;padding:5px}.search-results button{border:0;background:white;width:100%;display:flex;align-items:center;gap:8px;text-align:left;padding:7px;border-radius:6px}.search-results 
+button:hover{background:#f7f5ef}.search-results button div:last-child{display:flex;flex-direction:column}.search-results span{font-size:11px;color:#87909d}
+  src\App.css:24:.garment-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}.garment-card{height:112px;border:1px solid 
+#dedbd2;border-radius:8px;background:white;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;color:#4c5665}.garment-card:hover{border-color:#b6a782}.garment-card.selected{border:2px solid 
+var(--gold);background:#fbfaf6}.garment-card strong{font-size:10px}.garment-price{margin-top:2px;font-size:10px;font-weight:800;color:#846638}.garment-check{position:absolute;right:6px;top:6px;width:18px;height:18px;border-radius:50%;background:var(-
+-gold);color:white;display:grid;place-items:center}.garment-svg{width:58px;height:62px}.measurement-list{display:flex;flex-direction:column;gap:8px}.measurement-card{border:1px solid 
+#e4e0d5;border-radius:8px}.measurement-header{height:58px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between}.measurement-title{display:flex;align-items:center;gap:8px}.measurement-title 
+.garment-svg{width:38px;height:42px}.measurement-title div{display:flex;flex-direction:column}.measurement-title span{font-size:10px;color:#87909d}.measurement-body{border-top:1px solid 
+#ece9e1;padding:14px}.measurement-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}.measurement-fields label{display:flex;flex-direction:column;gap:5px}.unit-input{height:43px;border:1px solid 
+#ddd8cc;border-radius:7px;display:flex;align-items:center}.unit-input input{border:0!important;height:41px!important;box-shadow:none!important;min-width:0}.unit-input 
+span{font-size:10px;color:#87909d;padding-right:8px}.wide-field{margin-top:10px}.fitting-options,.button-options{border:0;margin:12px 0 0;padding:0;display:flex;gap:7px}.fitting-options legend,.button-options 
+legend{width:100%;font-size:11px;font-weight:800;color:#4e5a69;margin-bottom:6px}.option{height:36px;border:1px solid #ddd8cc;border-radius:7px;background:white;padding:0 12px;font-size:11px;color:#596273}.option.active{border-color:#9b814f;backgroun
+d:#f5f0e4;color:#74582e}.remove-button{border:0;background:transparent;color:#b44e49;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;margin-top:12px}.kurta-diagram{max-width:240px;margin:10px auto}.kurta-diagram 
+svg{width:100%;height:auto}.diagram-note{font-size:10px;color:#887862;text-align:center}.billing-layout{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}.order-summary,.payment-summary{border:1px solid 
+#e7e3d8;border-radius:8px;padding:12px}.summary-line{display:flex;justify-content:space-between;border-bottom:1px solid #efede7;padding:8px 0}.summary-line div{display:flex;flex-direction:column}.summary-line 
+span{font-size:10px;color:#87909d}.payment-summary{display:flex;flex-direction:column;gap:10px}.payment-summary>div{display:flex;justify-content:space-between;align-items:center}.payment-summary>div span{font-size:11px;color:#697386}.payment-summary 
+label{font-size:11px;font-weight:800}.currency-input{height:43px;border:1px solid #ddd8cc;border-radius:7px;margin-top:6px;display:flex;align-items:center}.currency-input span{width:34px;text-align:center}.currency-input 
+input{border:0;outline:0;height:41px;width:100%}.booking-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:4px}
+  src\App.css:25:.add-garment-button{margin-top:10px}.measurement-list{display:flex;flex-direction:column;gap:8px}.measurement-card{border:1px solid #e4e0d5;border-radius:8px}.measurement-header{height:58px;padding:8px 
+10px;display:flex;align-items:center;justify-content:space-between}.measurement-title{display:flex;align-items:center;gap:8px}.measurement-title .garment-svg{width:38px;height:42px}.measurement-title 
+div{display:flex;flex-direction:column}.measurement-title span{font-size:10px;color:#87909d}.measurement-body{border-top:1px solid 
+#ece9e1;padding:14px}.measurement-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}.measurement-fields label{display:flex;flex-direction:column;gap:5px}.unit-input{height:43px;border:1px solid 
+#ddd8cc;border-radius:7px;display:flex;align-items:center}.unit-input input{border:0!important;height:41px!important;box-shadow:none!important;min-width:0}.unit-input 
+span{font-size:10px;color:#87909d;padding-right:8px}.wide-field{margin-top:10px}.fitting-options,.button-options{border:0;margin:12px 0 0;padding:0;display:flex;gap:7px}.fitting-options legend,.button-options 
+legend{width:100%;font-size:11px;font-weight:800;color:#4e5a69;margin-bottom:6px}.option{height:36px;border:1px solid #ddd8cc;border-radius:7px;background:white;padding:0 12px;font-size:11px;color:#596273}.option.active{border-color:#9b814f;backgroun
+d:#f5f0e4;color:#74582e}.remove-button{border:0;background:transparent;color:#b44e49;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;margin-top:12px}.kurta-diagram{max-width:240px;margin:10px auto}.kurta-diagram 
+svg{width:100%;height:auto}.diagram-note{font-size:10px;color:#887862;text-align:center}.billing-layout{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}.order-summary,.payment-summary{border:1px solid 
+#e7e3d8;border-radius:8px;padding:12px}.summary-line{display:flex;justify-content:space-between;border-bottom:1px solid #efede7;padding:8px 0}.summary-line div{display:flex;flex-direction:column}.summary-line 
+span{font-size:10px;color:#87909d}.payment-summary{display:flex;flex-direction:column;gap:10px}.payment-summary>div{display:flex;justify-content:space-between;align-items:center}.payment-summary>div span{font-size:11px;color:#697386}.payment-summary 
+label{font-size:11px;font-weight:800}.currency-input{height:43px;border:1px solid #ddd8cc;border-radius:7px;margin-top:6px;display:flex;align-items:center}.currency-input span{width:34px;text-align:center}.currency-input 
+input{border:0;outline:0;height:41px;width:100%}.booking-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:4px}
+  src\App.css:31:
+  src\App.css:32:.date-picker-field{min-width:0;display:flex;flex-direction:column;gap:6px;color:#4e5a69;font-size:11px;font-weight:800}.date-picker{position:relative}.date-picker-trigger{width:100%;height:43px;padding:0 10px;border:1px solid 
+#ddd8cc;border-radius:7px;background:#fff;color:#253448;display:flex;align-items:center;justify-content:space-between;text-align:left;font-size:13px;font-weight:500;transition:border-color .15s,box-shadow 
+.15s}.date-picker-trigger:hover{border-color:#b6a782}.date-picker-trigger:focus-visible,.date-picker-nav:focus-visible,.date-picker-day:focus-visible,.date-picker-footer button:focus-visible{outline:2px solid 
+#b58a45;outline-offset:2px}.date-picker-trigger svg{color:#8b6a36}.date-picker-popover{position:absolute;top:calc(100% + 8px);left:0;z-index:90;width:min(304px,calc(100vw - 32px));padding:14px;background:#fff;border:1px solid 
+#e5e1d7;border-radius:12px;box-shadow:0 14px 36px rgba(23,36,56,.18)}.date-picker-header{display:grid;grid-template-columns:36px 1fr 36px;align-items:center;margin-bottom:12px}.date-picker-header strong{text-align:center;color:#263244;font-size:14px}
+.date-picker-nav{width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#596273;display:grid;place-items:center}.date-picker-nav:hover:not(:disabled){background:#f4f1e8;color:#795c30}.date-picker-nav:disabled,.date-picker-day:
+disabled,.date-picker-footer button:disabled{opacity:.35;cursor:not-allowed}.date-picker-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}.date-picker-weekday{height:28px;display:grid;place-items:center;color:
+#87909d;font-size:10px;font-weight:750}.date-picker-day{width:100%;aspect-ratio:1;border:1px solid transparent;border-radius:8px;background:transparent;color:#344154;font-size:12px;font-weight:600}.date-picker-day:hover:not(:disabled):not(.selected){
+background:#f4f1e8;color:#795c30}.date-picker-day.outside-month{color:#aab1bb}.date-picker-day.today:not(.selected){border-color:#b58a45;color:#795c30}.date-picker-day.selected{background:#172438;color:#fff}.date-picker-footer{display:flex;align-item
+s:center;justify-content:space-between;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid #efede7;color:#697386;font-size:11px}.date-picker-footer button{border:0;border-radius:6px;background:transparent;padding:6px 
+8px;color:#8b6a36;font-size:11px;font-weight:750}.date-picker-footer button:hover:not(:disabled){background:#f4f1e8}
+  src\App.css:33:
+> src\App.css:34:.is-collapsed .brand-text,.is-collapsed .nav-item span{display:none}.is-collapsed .brand{justify-content:center;padding:0}.is-collapsed .side-nav{align-items:center}.is-collapsed 
+.nav-item{width:44px;justify-content:center;padding:0}.is-collapsed .collapse-button{transform:rotate(180deg)}
+  src\App.css:35:
+  src\App.css:36:.theme-toggle{white-space:nowrap}
+  src\App.css:37::root[data-theme="dark"] .topbar,
+  src\App.css:38::root[data-theme="dark"] .panel,
+  src\App.css:39::root[data-theme="dark"] .booking-section,
+  src\components\layout\AppLayout.tsx:1:import { useLayoutEffect, useState } from 'react'
+  src\components\layout\AppLayout.tsx:2:import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+> src\components\layout\AppLayout.tsx:3:import { LayoutDashboard, UserPlus, Users, ClipboardList, CalendarDays, Ruler, Settings, LogOut, Menu, X, Scissors, ChevronLeft, ChartNoAxesCombined, RefreshCw, Moon, Sun } from 'lucide-react'
+  src\components\layout\AppLayout.tsx:4:import { useAuth } from '../../context/authContext'
+  src\components\layout\AppLayout.tsx:5:import { useApp } from '../../context/appContext'
+  src\components\layout\AppLayout.tsx:6:
+  src\components\layout\AppLayout.tsx:7:const navItems = [
+  src\components\layout\AppLayout.tsx:8:  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  src\components\layout\AppLayout.tsx:32:  ))
+  src\components\layout\AppLayout.tsx:33:  const [collapsed, setCollapsed] = useState(false)
+  src\components\layout\AppLayout.tsx:34:  const [mobileOpen, setMobileOpen] = useState(false)
+> src\components\layout\AppLayout.tsx:35:  const [logoutError, setLogoutError] = useState('')
+  src\components\layout\AppLayout.tsx:36:  const [refreshing, setRefreshing] = useState(false)
+  src\components\layout\AppLayout.tsx:37:  const location = useLocation()
+  src\components\layout\AppLayout.tsx:38:  const navigate = useNavigate()
+  src\components\layout\AppLayout.tsx:39:  const { user, signOut } = useAuth()
+  src\components\layout\AppLayout.tsx:40:  const { shopId, shopRole, loading, error, reload, settings } = useApp()
+  src\components\layout\AppLayout.tsx:45:    window.localStorage.setItem('mm-stitching-theme', theme)
+  src\components\layout\AppLayout.tsx:46:  }, [theme])
+  src\components\layout\AppLayout.tsx:47:
+> src\components\layout\AppLayout.tsx:48:  async function logout() {
+  src\components\layout\AppLayout.tsx:49:    try {
+  src\components\layout\AppLayout.tsx:50:      await signOut()
+  src\components\layout\AppLayout.tsx:51:      navigate('/login', { replace: true })
+  src\components\layout\AppLayout.tsx:52:    } catch (signOutError) {
+> src\components\layout\AppLayout.tsx:53:      setLogoutError(signOutError instanceof Error ? signOutError.message : 'Unable to sign out.')
+  src\components\layout\AppLayout.tsx:54:    }
+  src\components\layout\AppLayout.tsx:55:  }
+  src\components\layout\AppLayout.tsx:56:
+  src\components\layout\AppLayout.tsx:57:  async function refreshRecords() {
+  src\components\layout\AppLayout.tsx:58:    if (refreshing) return
+  src\components\layout\AppLayout.tsx:66:
+  src\components\layout\AppLayout.tsx:67:  if (loading) return <div className="loading-screen" role="status">Loading shop data…</div>
+  src\components\layout\AppLayout.tsx:68:  if (error) {
+> src\components\layout\AppLayout.tsx:69:    return <div className="page"><div className="alert error" role="alert">Unable to load shop data: {error}</div><button className="secondary" onClick={() => void reload()}>Retry</button><button 
+className="text-button" onClick={() => void logout()}>Sign out</button></div>
+  src\components\layout\AppLayout.tsx:70:  }
+  src\components\layout\AppLayout.tsx:71:  if (!shopId) {
+> src\components\layout\AppLayout.tsx:72:    return <div className="page"><section className="panel"><span className="eyebrow">Shop access</span><h2>This account has no active shop membership</h2><p>Ask an owner to send an invitation to this email 
+address.</p>{logoutError && <div className="alert error" role="alert">{logoutError}</div>}<button className="secondary" onClick={() => void logout()}>Sign out</button></section></div>
+  src\components\layout\AppLayout.tsx:73:  }
+  src\components\layout\AppLayout.tsx:74:
+  src\components\layout\AppLayout.tsx:75:  return (
+  src\components\layout\AppLayout.tsx:76:    <div className={`app-shell ${collapsed ? 'is-collapsed' : ''}`}>
+  src\components\layout\AppLayout.tsx:77:      <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
+  src\components\layout\AppLayout.tsx:78:        <div className="brand">
+> src\components\layout\AppLayout.tsx:79:          <div className="brand-mark"><Scissors size={22} /></div>
+> src\components\layout\AppLayout.tsx:80:          <div className="brand-text"><strong>M.M Stitching</strong><span>Tailoring Studio</span></div>
+  src\components\layout\AppLayout.tsx:81:          <button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={20} /></button>
+  src\components\layout\AppLayout.tsx:82:        </div>
+  src\components\layout\AppLayout.tsx:83:        <nav className="side-nav" aria-label="Primary navigation">
+  src\components\layout\AppLayout.tsx:84:          {navItems.filter(({ to }) => shopRole === 'owner' || !['/settings', '/reports'].includes(to)).map(({ to, label, icon: Icon }) => (
+  src\components\layout\AppLayout.tsx:85:            <NavLink key={to} to={to} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} onClick={() => setMobileOpen(false)}>
+  src\components\layout\AppLayout.tsx:87:            </NavLink>
+  src\components\layout\AppLayout.tsx:88:          ))}
+  src\components\layout\AppLayout.tsx:89:        </nav>
+> src\components\layout\AppLayout.tsx:90:        <button className="nav-item logout" onClick={() => void logout()}>
+> src\components\layout\AppLayout.tsx:91:          <LogOut size={20} /><span>Logout</span>
+  src\components\layout\AppLayout.tsx:92:        </button>
+  src\components\layout\AppLayout.tsx:93:        <button className="collapse-button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+  src\components\layout\AppLayout.tsx:94:          <ChevronLeft size={18} />
+  src\components\layout\AppLayout.tsx:95:        </button>
+  src\components\layout\AppLayout.tsx:96:      </aside>
+  src\components\layout\AppLayout.tsx:109:            <span>{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
+  src\components\layout\AppLayout.tsx:110:          </button>
+  src\components\layout\AppLayout.tsx:111:        </header>
+> src\components\layout\AppLayout.tsx:112:        {logoutError && <div className="alert error" role="alert">{logoutError}</div>}
+  src\components\layout\AppLayout.tsx:113:        <main className="content"><Outlet /></main>
+  src\components\layout\AppLayout.tsx:114:      </div>
+  src\components\layout\AppLayout.tsx:115:    </div>
+  src\components\layout\AppLayout.tsx:116:  )
+  src\components\layout\AppLayout.tsx:117:}
+  src\pages\CompleteAdminInvite.tsx:41:  return (
+  src\pages\CompleteAdminInvite.tsx:42:    <div className="login-page">
+  src\pages\CompleteAdminInvite.tsx:43:      <form className="login-card" onSubmit={submit}>
+> src\pages\CompleteAdminInvite.tsx:44:        <div className="login-brand"><div className="brand-mark">M</div><div><strong>M.M Stitching</strong><span>Shop member invitation</span></div></div>
+  src\pages\CompleteAdminInvite.tsx:45:        <h2>Complete your invitation</h2>
+  src\pages\CompleteAdminInvite.tsx:46:        {user ? (
+  src\pages\CompleteAdminInvite.tsx:47:          <>
+  src\pages\CompleteAdminInvite.tsx:48:            <p>Set your password to activate shop access for {user.email}.</p>
+  src\pages\CompleteAdminInvite.tsx:49:            {error && <div className="alert error" role="alert">{error}</div>}
+  src\pages\CuttingSchedule.tsx:1:import { useMemo, useState } from 'react'
+> src\pages\CuttingSchedule.tsx:2:import { CalendarDays, CheckCircle2, AlertTriangle, Clock3, Scissors } from 'lucide-react'
+  src\pages\CuttingSchedule.tsx:3:import { useApp } from '../context/appContext'
+  src\pages\CuttingSchedule.tsx:4:import { formatDate, kolkataToday } from '../utils/dates'
+  src\pages\CuttingSchedule.tsx:5:
+  src\pages\CuttingSchedule.tsx:6:export default function CuttingSchedule() {
+  src\pages\CuttingSchedule.tsx:7:  const { customers, orders, updateCuttingStatus } = useApp()
+  src\pages\CuttingSchedule.tsx:47:    { label: 'Pending Cutting', value: pending, icon: Clock3, tone: 'amber' },
+  src\pages\CuttingSchedule.tsx:48:    { label: 'Overdue Cutting', value: overdue, icon: AlertTriangle, tone: 'red' },
+  src\pages\CuttingSchedule.tsx:49:    { label: 'Completed Cutting', value: completed, icon: CheckCircle2, tone: 'green' },
+> src\pages\CuttingSchedule.tsx:50:    { label: 'Upcoming Cutting', value: upcoming, icon: Scissors, tone: 'gold' },
+  src\pages\CuttingSchedule.tsx:51:  ]
+  src\pages\CuttingSchedule.tsx:52:
+  src\pages\CuttingSchedule.tsx:53:  return (
+  src\pages\CuttingSchedule.tsx:54:    <div className="page">
+  src\pages\CuttingSchedule.tsx:55:      <div className="page-heading"><div><span className="eyebrow">Workshop</span><h2>Daily Cutting Schedule</h2></div><div className="date-filter"><CalendarDays size={17} /><input type="date" value={date} 
+onChange={(e) => { setDate(e.target.value); setPage(1) }} /></div></div>
+  src\pages\Dashboard.tsx:1:import { useEffect, useMemo, useState } from 'react'
+  src\pages\Dashboard.tsx:2:import { useNavigate } from 'react-router-dom'
+> src\pages\Dashboard.tsx:3:import { Plus, Users, ClipboardList, Clock3, AlertTriangle, Scissors, CheckCircle2, IndianRupee, CalendarDays } from 'lucide-react'
+  src\pages\Dashboard.tsx:4:import { useApp } from '../context/appContext'
+  src\pages\Dashboard.tsx:5:import { addDays, formatDate, formatDateTime, kolkataToday } from '../utils/dates'
+  src\pages\Dashboard.tsx:6:
+  src\pages\Dashboard.tsx:7:export default function Dashboard() {
+  src\pages\Dashboard.tsx:8:  const { customers, orders } = useApp()
+  src\pages\Dashboard.tsx:41:    { label: 'Pending Orders', value: pending.length, icon: Clock3, tone: 'amber' },
+  src\pages\Dashboard.tsx:42:    { label: "Today's Deliveries", value: todayDeliveries.length, icon: CalendarDays, tone: 'blue' },
+  src\pages\Dashboard.tsx:43:    { label: 'Overdue Deliveries', value: overdueDeliveries.length, icon: AlertTriangle, tone: 'red' },
+> src\pages\Dashboard.tsx:44:    { label: "Today's Cutting", value: todayCutting.length, icon: Scissors, tone: 'blue' },
+  src\pages\Dashboard.tsx:45:    { label: 'Overdue Cutting', value: overdueCutting.length, icon: AlertTriangle, tone: 'red' },
+  src\pages\Dashboard.tsx:46:    { label: 'Ready Orders', value: ready.length, icon: CheckCircle2, tone: 'green' },
+  src\pages\Dashboard.tsx:47:    { label: 'Completed Orders', value: delivered.length, icon: CheckCircle2, tone: 'green' },
+  src\pages\Dashboard.tsx:48:    { label: 'Outstanding', value: `₹${outstanding.toLocaleString('en-IN')}`, icon: IndianRupee, tone: 'gold' },
+  src\pages\Dashboard.tsx:49:    { label: 'Payments Collected', value: `₹${revenue.toLocaleString('en-IN')}`, icon: IndianRupee, tone: 'green' },
+  src\pages\Dashboard.tsx:91:        <section className="panel">
+  src\pages\Dashboard.tsx:92:          <div className="panel-header"><div><span className="eyebrow">Priority</span><h3>Overdue Cutting</h3></div><button className="text-button" onClick={() => navigate('/cutting')}>Open schedule</button></div>
+  src\pages\Dashboard.tsx:93:          {overdueCutting.length ? overdueCutting.slice(0, 4).map(({ order, garment }) => (
+> src\pages\Dashboard.tsx:94:            <div className="list-row" key={garment.id}><div className="cut-icon"><Scissors size={16} /></div><div className="list-main"><strong>{garment.name}</strong><span>{customerName(order.customerId)} · 
+{formatDate(order.cuttingDate)}</span></div><span className="status red">Overdue</span></div>
+  src\pages\Dashboard.tsx:95:          )) : <div className="empty-inline">No overdue cutting tasks.</div>}
+  src\pages\Dashboard.tsx:96:        </section>
+  src\pages\Dashboard.tsx:97:
+  src\pages\Dashboard.tsx:98:        <section className="panel wide">
+  src\pages\Dashboard.tsx:99:          <div className="panel-header"><div><span className="eyebrow">Latest activity</span><h3>Recent Bookings</h3></div></div>
+  src\pages\Login.tsx:1:import { useEffect, useState, type FormEvent } from 'react'
+  src\pages\Login.tsx:2:import { useNavigate } from 'react-router-dom'
+> src\pages\Login.tsx:3:import { Eye, EyeOff, Scissors } from 'lucide-react'
+  src\pages\Login.tsx:4:import { useAuth } from '../context/authContext'
+  src\pages\Login.tsx:5:import { getSupabaseConfigurationError } from '../lib/supabase'
+  src\pages\Login.tsx:6:
+  src\pages\Login.tsx:7:export default function Login() {
+  src\pages\Login.tsx:8:  const [email, setEmail] = useState('')
+  src\pages\Login.tsx:59:  return (
+  src\pages\Login.tsx:60:    <div className="login-page">
+  src\pages\Login.tsx:61:      <form className="login-card" onSubmit={recoveryMode ? sendRecovery : submit}>
+> src\pages\Login.tsx:62:        <div className="login-brand"><div className="brand-mark"><Scissors size={24} /></div><div><strong>M.M Stitching</strong><span>Shop Management</span></div></div>
+  src\pages\Login.tsx:63:        <h2>{recoveryMode ? 'Reset your password' : 'Shop Login'}</h2>
+  src\pages\Login.tsx:64:        <p>{recoveryMode ? 'We will email a secure password reset link to your account.' : 'Sign in with an invited email and password'}</p>
+  src\pages\Login.tsx:65:        {configurationError && <div className="alert error" role="alert">{configurationError}</div>}
+  src\pages\Login.tsx:66:        {(error || authError) && <div className="alert error" role="alert">{error || authError}</div>}
+  src\pages\Login.tsx:67:        {recoverySent && <div className="alert success" role="status">If this email has an account, a password reset link has been sent.</div>}
+  src\pages\ResetPassword.tsx:37:  return (
+  src\pages\ResetPassword.tsx:38:    <div className="login-page">
+  src\pages\ResetPassword.tsx:39:      <form className="login-card" onSubmit={submit}>
+> src\pages\ResetPassword.tsx:40:        <div className="login-brand"><div className="brand-mark">M</div><div><strong>M.M Stitching</strong><span>Password recovery</span></div></div>
+  src\pages\ResetPassword.tsx:41:        <h2>Choose a new password</h2>
+  src\pages\ResetPassword.tsx:42:        {user ? (
+  src\pages\ResetPassword.tsx:43:          <>
+  src\pages\ResetPassword.tsx:44:            <p>Set a new password for {user.email}.</p>
+  src\pages\ResetPassword.tsx:45:            {error && <div className="alert error" role="alert">{error}</div>}
+
+
+
+
+========== BRAND ASSETS ==========
+
+FullName                                       Length
+--------                                       ------
+D:\MM_stitching\public\favicon.svg               9522
+D:\MM_stitching\public\icons.svg                 5055
+D:\MM_stitching\public\branding\brand-icon.png 202259
+D:\MM_stitching\public\branding\brand-logo.png 379053
+D:\MM_stitching\public\branding\favicon.png      2794
+
+
+
+
+========== ANDROID RESOURCES ==========
+
+FullName                                                                          
+--------                                                                          
+D:\MM_stitching\android\app\src\main\res\drawable\ic_launcher_background.xml      
+D:\MM_stitching\android\app\src\main\res\drawable\splash.png                      
+D:\MM_stitching\android\app\src\main\res\drawable-land-hdpi\splash.png            
+D:\MM_stitching\android\app\src\main\res\drawable-land-mdpi\splash.png            
+D:\MM_stitching\android\app\src\main\res\drawable-land-xhdpi\splash.png           
+D:\MM_stitching\android\app\src\main\res\drawable-land-xxhdpi\splash.png          
+D:\MM_stitching\android\app\src\main\res\drawable-land-xxxhdpi\splash.png         
+D:\MM_stitching\android\app\src\main\res\drawable-port-hdpi\splash.png            
+D:\MM_stitching\android\app\src\main\res\drawable-port-mdpi\splash.png            
+D:\MM_stitching\android\app\src\main\res\drawable-port-xhdpi\splash.png           
+D:\MM_stitching\android\app\src\main\res\drawable-port-xxhdpi\splash.png          
+D:\MM_stitching\android\app\src\main\res\drawable-port-xxxhdpi\splash.png         
+D:\MM_stitching\android\app\src\main\res\drawable-v24\ic_launcher_foreground.xml  
+D:\MM_stitching\android\app\src\main\res\layout\activity_main.xml                 
+D:\MM_stitching\android\app\src\main\res\mipmap-anydpi-v26\ic_launcher.xml        
+D:\MM_stitching\android\app\src\main\res\mipmap-anydpi-v26\ic_launcher_round.xml  
+D:\MM_stitching\android\app\src\main\res\mipmap-hdpi\ic_launcher.png              
+D:\MM_stitching\android\app\src\main\res\mipmap-hdpi\ic_launcher_foreground.png   
+D:\MM_stitching\android\app\src\main\res\mipmap-hdpi\ic_launcher_round.png        
+D:\MM_stitching\android\app\src\main\res\mipmap-mdpi\ic_launcher.png              
+D:\MM_stitching\android\app\src\main\res\mipmap-mdpi\ic_launcher_foreground.png   
+D:\MM_stitching\android\app\src\main\res\mipmap-mdpi\ic_launcher_round.png        
+D:\MM_stitching\android\app\src\main\res\mipmap-xhdpi\ic_launcher.png             
+D:\MM_stitching\android\app\src\main\res\mipmap-xhdpi\ic_launcher_foreground.png  
+D:\MM_stitching\android\app\src\main\res\mipmap-xhdpi\ic_launcher_round.png       
+D:\MM_stitching\android\app\src\main\res\mipmap-xxhdpi\ic_launcher.png            
+D:\MM_stitching\android\app\src\main\res\mipmap-xxhdpi\ic_launcher_foreground.png 
+D:\MM_stitching\android\app\src\main\res\mipmap-xxhdpi\ic_launcher_round.png      
+D:\MM_stitching\android\app\src\main\res\mipmap-xxxhdpi\ic_launcher.png           
+D:\MM_stitching\android\app\src\main\res\mipmap-xxxhdpi\ic_launcher_foreground.png
+D:\MM_stitching\android\app\src\main\res\mipmap-xxxhdpi\ic_launcher_round.png     
+D:\MM_stitching\android\app\src\main\res\values\ic_launcher_background.xml        
+D:\MM_stitching\android\app\src\main\res\values\strings.xml                       
+D:\MM_stitching\android\app\src\main\res\values\styles.xml                        
+D:\MM_stitching\android\app\src\main\res\xml\config.xml                           
+D:\MM_stitching\android\app\src\main\res\xml\file_paths.xml                       
+
+
+

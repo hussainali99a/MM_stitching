@@ -13,6 +13,7 @@ android {
     defaultConfig {
         applicationId "com.mmstitchingart.app"
         minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -22,8 +23,18 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            storeFile file('D:/MM_stitching_signing/mm-stitching-release.p12')
+            storePassword System.getenv('MM_SIGNING_PASSWORD')
+            keyAlias 'mmstitching'
+            keyPassword System.getenv('MM_SIGNING_PASSWORD')
+            storeType 'PKCS12'
+        }
+    }
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
