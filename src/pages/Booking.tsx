@@ -126,7 +126,7 @@ function KurtaDiagram() {
         <g stroke="#b58a45" strokeWidth="1.5" fill="none">
           <path d="M110 31 L110 260"/><path d="M75 111 L145 111"/><path d="M75 260 L145 260"/><path d="M75 82 L145 82"/><path d="M44 61 L62 92"/><path d="M158 92 L176 61"/>
         </g>
-        <g fill="#4b5563" fontSize="10" fontWeight="700">
+        <g fill="#4b5563" fontSize="11" fontWeight="700">
           <text x="116" y="145">Length</text><text x="92" y="105">Chest</text><text x="89" y="178">Stomach</text><text x="91" y="254">Daman</text>
           <text x="82" y="76">Shoulder</text><text x="165" y="75">Sleeve</text><text x="18" y="74">Cuff</text>
         </g>
