@@ -21,3 +21,17 @@ export function formatDate(date: string): string {
   return new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
     .format(new Date(Date.UTC(year, month - 1, day)))
 }
+
+export function formatDateTime(timestamp: string): string {
+  const date = new Date(timestamp)
+  if (!timestamp || Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }).format(date)
+}

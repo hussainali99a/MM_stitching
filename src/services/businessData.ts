@@ -224,7 +224,7 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
       .order('id', { ascending: true })
       .range(from, to)),
     fetchAllRows((from, to) => supabase.from('bookings')
-      .select('id, slip_number, customer_id, booking_date, delivery_date, trial_date, cutting_date, status, total_amount')
+      .select('id, slip_number, customer_id, created_at, booking_date, delivery_date, trial_date, cutting_date, status, total_amount')
       .eq('shop_id', shopId)
       .order('booking_date', { ascending: false })
       .order('id', { ascending: true })
@@ -362,6 +362,7 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
       slipNumber: `MM-${booking.slip_number}`,
       billBookNumber: invoice ? String(invoice.bill_book_number) : '',
       customerId: booking.customer_id,
+      createdAt: booking.created_at,
       bookingDate: booking.booking_date,
       deliveryDate: booking.delivery_date,
       trialDate: booking.trial_date,
