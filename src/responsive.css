@@ -402,9 +402,31 @@
 }
 
 @media (max-width: 380px) {
+  .topbar {
+    gap: 6px;
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .topbar h1 {
+    font-size: 16px;
+  }
+
+  .menu-button,
+  .refresh-button,
+  .theme-toggle {
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+  }
+
   .page {
     padding-right: 10px;
     padding-left: 10px;
+  }
+
+  .page-heading h2 {
+    font-size: 20px;
   }
 
   .panel,
@@ -435,5 +457,24 @@
 
   .summary-card strong {
     font-size: 17px;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .login-page {
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: max(14px, env(safe-area-inset-top))
+      max(14px, env(safe-area-inset-right))
+      max(14px, env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
+  }
+
+  .login-card {
+    padding: 24px 20px;
   }
 }
