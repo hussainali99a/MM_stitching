@@ -4,7 +4,7 @@ import { useApp } from '../context/appContext'
 import type { GarmentType } from '../types'
 
 export function useGarmentCategories() {
-  const { shopId } = useApp()
+  const { shopId, refreshVersion } = useApp()
 
   const [garments, setGarments] = useState<GarmentType[]>([])
   const [loading, setLoading] = useState(true)
@@ -61,7 +61,7 @@ export function useGarmentCategories() {
     void load()
 
     return () => { cancelled = true }
-  }, [shopId])
+  }, [shopId, refreshVersion])
 
   return { garments, loading, error }
 }

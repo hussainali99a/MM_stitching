@@ -13,7 +13,7 @@ type Category = {
 }
 
 export default function AdvancedSettings() {
-  const { shopId, shopRole } = useApp()
+  const { shopId, shopRole, refreshVersion } = useApp()
   const { user, updatePassword } = useAuth()
 
   const [categories, setCategories] = useState<Category[]>([])
@@ -58,7 +58,7 @@ export default function AdvancedSettings() {
     })
 
     return () => { cancelled = true }
-  }, [shopId, user, owner])
+  }, [shopId, user, owner, refreshVersion])
 
   async function run(action: () => Promise<void>, success: string) {
     if (!owner || busy) return

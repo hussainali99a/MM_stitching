@@ -12,6 +12,7 @@ export interface AppContextValue {
   shopRole: ShopRole | null
   loading: boolean
   error: string | null
+  refreshVersion: number
   reload: () => Promise<void>
   saveBooking: (input: BookingInput) => Promise<string>
   saveMeasurements: (customer: MeasurementCustomerInput, garments: OrderGarment[]) => Promise<string[]>

@@ -6,7 +6,7 @@ import { useApp } from '../context/appContext'
 import { formatDate } from '../utils/dates'
 
 export default function Customers() {
-  const { customers, orders, shopId } = useApp()
+  const { customers, orders, shopId, refreshVersion } = useApp()
   const ordersByCustomer = useMemo(() => {
     const map = new Map<string, typeof orders>()
     for (const order of orders) {
@@ -103,7 +103,7 @@ export default function Customers() {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [shopId, query, field, page, customers])
+  }, [shopId, query, field, page, customers, refreshVersion])
 
 
   return (
