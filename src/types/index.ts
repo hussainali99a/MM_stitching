@@ -73,6 +73,7 @@ export interface Order {
   slipNumber: string
   billBookNumber: string
   customerId: string
+  createdAt: string
   bookingDate: string
   deliveryDate: string
   trialDate: string | null

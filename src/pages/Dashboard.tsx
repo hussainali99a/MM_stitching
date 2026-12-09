@@ -1,15 +1,31 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Users, ClipboardList, Clock3, AlertTriangle, Scissors, CheckCircle2, IndianRupee, CalendarDays } from 'lucide-react'
 import { useApp } from '../context/appContext'
-import { addDays, formatDate, kolkataToday } from '../utils/dates'
+import { addDays, formatDate, formatDateTime, kolkataToday } from '../utils/dates'
 
 export default function Dashboard() {
   const { customers, orders } = useApp()
   const navigate = useNavigate()
+  const [clockNow, setClockNow] = useState(() => new Date())
   const today = kolkataToday()
+  const clockTime = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  }).format(clockNow)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(new Date()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
   const active = orders.filter((order) => !['Delivered', 'Cancelled'].includes(order.status))
   const pending = orders.filter((order) => order.status === 'Pending')
+  const delivered = orders
+    .filter((order) => order.status === 'Delivered')
+    .sort((a, b) => b.bookingDate.localeCompare(a.bookingDate))
   const todayDeliveries = orders.filter((order) => order.deliveryDate === today && !['Cancelled', 'Delivered'].includes(order.status))
   const overdueDeliveries = orders.filter((order) => order.deliveryDate < today && !['Delivered', 'Cancelled'].includes(order.status))
   const allTasks = active.flatMap((order) => order.garments.map((garment) => ({ order, garment })))
@@ -28,6 +44,7 @@ export default function Dashboard() {
     { label: "Today's Cutting", value: todayCutting.length, icon: Scissors, tone: 'blue' },
     { label: 'Overdue Cutting', value: overdueCutting.length, icon: AlertTriangle, tone: 'red' },
     { label: 'Ready Orders', value: ready.length, icon: CheckCircle2, tone: 'green' },
+    { label: 'Completed Orders', value: delivered.length, icon: CheckCircle2, tone: 'green' },
     { label: 'Outstanding', value: `₹${outstanding.toLocaleString('en-IN')}`, icon: IndianRupee, tone: 'gold' },
     { label: 'Payments Collected', value: `₹${revenue.toLocaleString('en-IN')}`, icon: IndianRupee, tone: 'green' },
   ]
@@ -46,6 +63,11 @@ export default function Dashboard() {
     <div className="page">
       <section className="welcome">
         <div><span className="eyebrow">Good day</span><h2>Manage today’s tailoring work</h2><p>{formatDate(today)} · M.M Stitching Shop</p></div>
+        <div className="dashboard-clock" aria-label="Current shop time">
+          <span className="eyebrow"><Clock3 size={14} /> Shop time</span>
+          <time dateTime={clockNow.toISOString()}>{clockTime}</time>
+          <span>{formatDate(today)} · IST</span>
+        </div>
         <div className="quick-actions">
           <button className="primary" onClick={() => navigate('/booking')}><Plus size={18} />New Customer / Booking</button>
           <button className="secondary" onClick={() => navigate('/customers')}><Users size={18} />Old Customers</button>
@@ -75,9 +97,9 @@ export default function Dashboard() {
 
         <section className="panel wide">
           <div className="panel-header"><div><span className="eyebrow">Latest activity</span><h3>Recent Bookings</h3></div></div>
-          <div className="table-wrap"><table><thead><tr><th>Slip No.</th><th>Customer</th><th>Garments</th><th>Delivery</th><th>Status</th></tr></thead><tbody>
-            {[...orders].sort((a, b) => b.bookingDate.localeCompare(a.bookingDate)).slice(0, 5).map((order) => (
-              <tr key={order.id}><td><strong>{order.slipNumber}</strong></td><td>{customerName(order.customerId)}</td><td>{order.garments.map((g) => g.name).join(', ')}</td><td>{formatDate(order.deliveryDate)}</td><td><span className={`status ${order.status === 'Ready' ? 'green' : order.status === 'Cancelled' ? 'gray' : 'amber'}`}>{order.status}</span></td></tr>
+          <div className="table-wrap"><table><thead><tr><th>Slip No.</th><th>Customer</th><th>Garments</th><th>Created</th><th>Delivery</th><th>Status</th></tr></thead><tbody>
+            {[...orders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 5).map((order) => (
+              <tr key={order.id}><td><strong>{order.slipNumber}</strong></td><td>{customerName(order.customerId)}</td><td>{order.garments.map((g) => g.name).join(', ')}</td><td>{formatDateTime(order.createdAt)}</td><td>{formatDate(order.deliveryDate)}</td><td><span className={`status ${['Ready', 'Delivered'].includes(order.status) ? 'green' : order.status === 'Cancelled' ? 'gray' : 'amber'}`}>{order.status}</span></td></tr>
             ))}
           </tbody></table></div>
         </section>
@@ -87,6 +109,13 @@ export default function Dashboard() {
           {orders.filter((order) => order.deliveryDate >= today && order.deliveryDate <= addDays(today, 7) && !['Cancelled', 'Delivered'].includes(order.status)).slice(0, 4).map((order) => (
             <div className="list-row" key={order.id}><div className="date-box"><strong>{order.deliveryDate.slice(-2)}</strong><span>{formatDate(order.deliveryDate).split(' ')[1]}</span></div><div className="list-main"><strong>{customerName(order.customerId)}</strong><span>{order.slipNumber}</span></div></div>
           ))}
+        </section>
+
+        <section className="panel">
+          <div className="panel-header"><div><span className="eyebrow">Completed</span><h3>Delivered Orders</h3></div><button className="text-button" onClick={() => navigate('/orders')}>View all</button></div>
+          {delivered.length ? delivered.slice(0, 4).map((order) => (
+            <div className="list-row" key={order.id}><div className="cut-icon"><CheckCircle2 size={16} /></div><div className="list-main"><strong>{customerName(order.customerId)}</strong><span>{order.slipNumber} · {order.garments.map((g) => g.name).join(', ')}</span></div><span className="status green">Delivered</span></div>
+          )) : <div className="empty-inline">No delivered orders yet.</div>}
         </section>
       </div>
     </div>

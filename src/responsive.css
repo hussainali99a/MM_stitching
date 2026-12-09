@@ -1,0 +1,439 @@
+.form-grid.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.page,
+.panel,
+.booking-section,
+.main-shell,
+.content {
+  min-width: 0;
+}
+
+.table-wrap,
+.report-scroll {
+  max-width: 100%;
+  min-width: 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+.measurement-card,
+.measurement-header,
+.measurement-title,
+.measurement-body,
+.measurement-fields {
+  min-width: 0;
+}
+
+.measurement-header {
+  height: auto;
+  min-height: 58px;
+  gap: 8px;
+}
+
+.measurement-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.measurement-title > div {
+  min-width: 0;
+}
+
+.measurement-title strong {
+  overflow-wrap: anywhere;
+}
+
+.measurement-fields label,
+.unit-input {
+  min-width: 0;
+}
+
+.unit-input {
+  width: 100%;
+}
+
+.unit-input input {
+  flex: 1;
+  width: 0;
+  padding-right: 6px;
+  padding-left: 6px;
+}
+
+.fitting-options,
+.button-options {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.fitting-options legend,
+.button-options legend {
+  flex: 0 0 100%;
+}
+
+.fitting-options > .option,
+.button-options > .option {
+  flex: 1 1 120px;
+  min-height: 40px;
+  white-space: normal;
+}
+
+.fitting-options > label.remember {
+  flex: 0 1 auto;
+}
+
+@media (max-width: 1100px) {
+  .page {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+
+  .topbar {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+
+  .topbar h1 {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .topbar .profile {
+    min-width: 0;
+  }
+
+  .topbar .profile div:last-child {
+    min-width: 0;
+    max-width: 180px;
+  }
+
+  .topbar .profile strong,
+  .topbar .profile span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .summary-grid,
+  .summary-grid.five {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-grid > .panel.wide {
+    grid-column: 1 / -1;
+  }
+
+  .settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .measurement-history-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .table-wrap table {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 900px) {
+  .topbar .profile div:last-child {
+    display: none;
+  }
+
+  .form-grid.three,
+  .form-grid.four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .garment-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .measurement-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .billing-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filter-row {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 820px) {
+  .app-shell,
+  .app-shell.is-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summary-grid,
+  .summary-grid.five {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .page {
+    padding: 16px 12px 28px;
+  }
+
+  .topbar {
+    height: 62px;
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  .topbar h1 {
+    flex: 1;
+    font-size: 16px;
+  }
+
+  .menu-button,
+  .refresh-button,
+  .theme-toggle {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+  }
+
+  .page-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .page-heading > div:first-child {
+    min-width: 0;
+  }
+
+  .page-heading h2 {
+    font-size: 21px;
+  }
+
+  .heading-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .heading-actions button {
+    flex: 1 1 auto;
+  }
+
+  .panel,
+  .booking-section {
+    padding: 14px;
+  }
+
+  .measurement-header {
+    padding: 10px;
+  }
+
+  .measurement-header .icon-button {
+    flex: none;
+    width: 40px;
+    height: 40px;
+  }
+
+  .measurement-title .garment-svg {
+    width: 32px;
+    height: 36px;
+  }
+
+  .measurement-title span {
+    overflow-wrap: anywhere;
+  }
+
+  .measurement-body {
+    padding: 12px;
+  }
+
+  .measurement-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .measurement-history-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .panel-header .text-button {
+    margin-left: auto;
+  }
+
+  .dashboard-grid,
+  .settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summary-grid,
+  .summary-grid.five {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .form-grid.two,
+  .form-grid.three,
+  .form-grid.four {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .garment-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .measurement-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .billing-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filter-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .filter-row .search-box {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .filter-row > select,
+  .filter-row .date-filter {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .table-wrap table {
+    min-width: 760px;
+  }
+
+  .table-wrap {
+    margin-right: -14px;
+  }
+
+  .profile-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .profile-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .profile-stats > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .invite-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modal-backdrop {
+    padding: 12px;
+  }
+
+  .modal {
+    width: 100%;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 16px;
+  }
+
+  .modal-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .reports-page .report-toolbar {
+    align-items: stretch;
+  }
+
+  .reports-page .report-controls {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+
+  .reports-page .report-controls label {
+    min-width: 0;
+  }
+
+  .reports-page .report-controls input,
+  .reports-page .report-controls select {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 380px) {
+  .page {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .panel,
+  .booking-section {
+    padding: 12px;
+  }
+
+  .table-wrap {
+    margin-right: -12px;
+  }
+
+  .garment-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .measurement-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mini-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summary-card {
+    gap: 7px;
+    padding: 8px;
+  }
+
+  .summary-card strong {
+    font-size: 16px;
+  }
+}

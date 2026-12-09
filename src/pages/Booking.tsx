@@ -4,6 +4,7 @@ import { useDeferredValue, useMemo, useRef, useState, type FormEvent } from 'rea
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { Check, ChevronDown, ChevronUp, Plus, Search, Trash2, Save, User } from 'lucide-react'
 import { useApp } from '../context/appContext'
+import DatePicker from '../components/DatePicker'
 import { GARMENTS } from '../config/garments'
 import { addDays, kolkataToday } from '../utils/dates'
 import { calculateBalance } from '../utils/money'
@@ -166,8 +167,6 @@ export default function Booking() {
   const [search, setSearch] = useState('')
   const [bookingDate, setBookingDate] = useState(initialToday)
   const [deliveryDate, setDeliveryDate] = useState(addDays(initialToday, settings.defaultDeliveryDays))
-  const [trialDate, setTrialDate] = useState('')
-  const [urgent, setUrgent] = useState(false)
   const [selected, setSelected] = useState<DraftGarment[]>(() => {
     const savedVersion = measurementVersions.find((version) => (
       version.id === params.get('measurementVersion') && version.customerId === customerId
@@ -187,8 +186,6 @@ export default function Booking() {
   const submissionLock = useRef(false)
   const idempotencyKey = useRef<string | null>(null)
   const idempotencyFingerprint = useRef('')
-  const cuttingDate = deliveryDate ? addDays(deliveryDate, -settings.defaultCuttingDays) : ''
-
   const deferredSearch = useDeferredValue(search)
 
   const customerSearchIndex = useMemo(() => {
@@ -314,8 +311,6 @@ export default function Booking() {
     if (!deliveryDate) issues.push('Delivery date is required.')
     if (deliveryDate && bookingDate && deliveryDate < bookingDate)
       issues.push('Delivery cannot be before booking.')
-    if (trialDate && (trialDate < bookingDate || trialDate > deliveryDate))
-      issues.push('Trial date must be between booking and delivery.')
     if (!selected.length) issues.push('Select at least one garment.')
     if (selected.some((item) => !Number.isInteger(item.quantity) || item.quantity < 1)) issues.push('Garment quantity must be a positive whole number.')
     if (selected.some((item) => !Number.isFinite(item.charge) || item.charge < 0)) issues.push('Stitching charges must be valid non-negative amounts.')
@@ -353,7 +348,7 @@ export default function Booking() {
     try {
       const fingerprint = JSON.stringify({
         customerId: resolvedCustomerId, firstName: resolvedFirstName, surname: resolvedSurname,
-        mobile: resolvedMobile, address: resolvedAddress, bookingDate, deliveryDate, trialDate, urgent,
+        mobile: resolvedMobile, address: resolvedAddress, bookingDate, deliveryDate,
         garments: orderGarments, discount: discountNumber, advance: advanceNumber,
       })
       if (idempotencyKey.current === null || idempotencyFingerprint.current !== fingerprint) {
@@ -370,8 +365,8 @@ export default function Booking() {
         address: resolvedAddress,
         bookingDate,
         deliveryDate,
-        trialDate: trialDate || null,
-        urgent,
+        trialDate: null,
+        urgent: false,
         garments: orderGarments,
         discount: discountNumber,
         advance: advanceNumber,
@@ -408,14 +403,23 @@ export default function Booking() {
         </section>
 
         <section className="booking-section">
-          <div className="section-heading"><span>B</span><div><h3>Booking Details</h3><p>Delivery and cutting dates are calculated automatically.</p></div></div>
-          <div className="form-grid four">
+          <div className="section-heading"><span>B</span><div><h3>Booking Details</h3><p>Enter the booking and delivery dates.</p></div></div>
+          <div className="form-grid three">
             <label>Order Slip Number<input value="Assigned when saved" readOnly /></label>
-            <label>Booking Date<input type="date" value={bookingDate} onChange={(e) => { setBookingDate(e.target.value); setDeliveryDate(e.target.value ? addDays(e.target.value, settings.defaultDeliveryDays) : '') }} /></label>
-            <label>Delivery Date<input type="date" disabled={!urgent} value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} /></label>
-            <label>Trial Date<input type="date" value={trialDate} onChange={(e) => setTrialDate(e.target.value)} /></label>
-            <label>Cutting Date<input type="date" value={cuttingDate} readOnly /></label>
-            <label className="remember"><input type="checkbox" checked={urgent} onChange={(e) => { setUrgent(e.target.checked); if (!e.target.checked) setDeliveryDate(bookingDate ? addDays(bookingDate, settings.defaultDeliveryDays) : '') }} /> Urgent delivery (manual date)</label>
+            <DatePicker
+              label="Booking Date"
+              value={bookingDate}
+              onChange={(date) => {
+                setBookingDate(date)
+                setDeliveryDate(addDays(date, settings.defaultDeliveryDays))
+              }}
+            />
+            <DatePicker
+              label="Delivery Date"
+              value={deliveryDate}
+              minDate={bookingDate}
+              onChange={setDeliveryDate}
+            />
           </div>
         </section>
 
@@ -428,7 +432,7 @@ export default function Booking() {
           </><div className="garment-grid">{activeGarments.map((type) => {
             const active = selected.some((item) => item.garmentTypeId === type.id)
             return <button type="button" key={type.id} className={`garment-card ${active ? 'selected' : ''}`} onClick={() => toggleGarment(type.id)}>
-              {active && <span className="garment-check"><Check size={13} /></span>}<GarmentIllustration id={type.id} /><strong>{type.name}</strong>
+              {active && <span className="garment-check"><Check size={13} /></span>}<GarmentIllustration id={type.id} /><strong>{type.name}</strong><span className="garment-price">₹{type.charge.toLocaleString('en-IN')}</span>
             </button>
           })}</div>
           {selected.length > 0 && activeGarments.some(type => type.id === selected[selected.length - 1].garmentTypeId) && <button type="button" className="secondary add-garment-button" onClick={() => setSelected([...selected, ({...makeGarment(selected[selected.length - 1].garmentTypeId, activeGarments), unit: settings.measurementUnit})])}><Plus size={16} />Add Another Garment</button>}
