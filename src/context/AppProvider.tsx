@@ -47,6 +47,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [businessData, setBusinessData] = useState<LoadedBusinessData | null>(null)
   const [dataUserId, setDataUserId] = useState<string | null>(null)
   const [settings, setSettings] = useState<ShopSettings>(defaultSettings)
+  const [refreshVersion, setRefreshVersion] = useState(0)
   const [errorState, setErrorState] = useState<{ userId: string; message: string } | null>(null)
   const requestId = useRef(0)
   const activeData = user && dataUserId === scope ? businessData : null
@@ -63,6 +64,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const currentRequest = ++requestId.current
     return loadForUser(userId).then((data) => {
       if (currentRequest !== requestId.current) return
+      setRefreshVersion(version => version + 1)
       if (!data) {
         setBusinessData(null)
         setSettings(defaultSettings)
@@ -76,6 +78,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setErrorState(null)
     }).catch((loadError: unknown) => {
       if (currentRequest !== requestId.current) return
+      setRefreshVersion(version => version + 1)
       setBusinessData(null)
       setSettings(defaultSettings)
       setDataUserId(scope)
@@ -198,6 +201,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     shopRole,
     loading,
     error,
+    refreshVersion,
     reload,
     saveBooking,
     saveMeasurements,
@@ -207,7 +211,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     updateCuttingStatus,
     saveShopSettings,
   }), [
-    customers, orders, measurementVersions, settings, shopId, shopRole, loading, error, reload,
+    customers, orders, measurementVersions, settings, shopId, shopRole, loading, error,
+    refreshVersion, reload,
     saveBooking, saveMeasurements, updateCustomer, recordPayment, updateOrder, updateCuttingStatus,
     saveShopSettings,
   ])

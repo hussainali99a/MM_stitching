@@ -32,7 +32,7 @@ function createdAtLabel(timestamp: string, bookingDate: string): string {
 }
 
 export default function Orders() {
-  const { customers, orders, settings, shopId, updateOrder, recordPayment } = useApp()
+  const { customers, orders, settings, shopId, refreshVersion, updateOrder, recordPayment } = useApp()
   const [params] = useSearchParams()
   const [query, setQuery] = useState(params.get('slip') || '')
   const [status, setStatus] = useState('All')
@@ -218,7 +218,7 @@ export default function Orders() {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [shopId, query, status, deliveryDate, page, orders])
+  }, [shopId, query, status, deliveryDate, page, orders, refreshVersion])
 
 
   return (
