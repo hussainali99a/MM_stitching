@@ -1,0 +1,491 @@
+﻿
+  src\App.css:188:}
+  src\App.css:189:@media(max-width:820px){
+  src\App.css:190:  .dashboard-clock{min-width:0;margin:0;padding:0;border-left:0}
+  src\App.css:191:}
+  src\App.css:192:
+> src\App.css:193:/* MM STITCHING ART BRANDING V1.1 */
+  src\App.css:194:
+  src\App.css:195:.sidebar .brand {
+  src\App.css:196:    gap: 8px;
+  src\App.css:197:    padding: 10px 12px;
+  src\App.css:198:    box-sizing: border-box;
+  src\App.css:199:}
+  src\App.css:200:
+  src\App.css:201:.mm-brand-horizontal {
+  src\App.css:278:    .mm-login-brand {
+  src\App.css:279:        padding: 6px;
+  src\App.css:280:    }
+  src\App.css:281:}
+  src\App.css:282:
+> src\App.css:283:/* END MM STITCHING ART BRANDING */
+  src\App.css:284:
+  src\App.css:285:/* DASHBOARD WEEKDAY */
+  src\App.css:286:
+  src\App.css:287:.dashboard-clock .dashboard-clock-day {
+  src\App.css:288:    display: block;
+  src\App.css:289:    font-size: 14px;
+  src\App.css:290:    font-weight: 700;
+  src\App.css:291:    line-height: 1.4;
+  src\components\layout\AppLayout.tsx:36:  const [refreshing, setRefreshing] = useState(false)
+  src\components\layout\AppLayout.tsx:37:  const location = useLocation()
+  src\components\layout\AppLayout.tsx:38:  const navigate = useNavigate()
+  src\components\layout\AppLayout.tsx:39:  const { user, signOut } = useAuth()
+  src\components\layout\AppLayout.tsx:40:  const { shopId, shopRole, loading, error, reload, settings } = useApp()
+> src\components\layout\AppLayout.tsx:41:  const title = location.pathname.startsWith('/customers/') ? 'Customer Profile' : titles[location.pathname] || 'M.M Stitching'
+  src\components\layout\AppLayout.tsx:42:
+  src\components\layout\AppLayout.tsx:43:  useLayoutEffect(() => {
+  src\components\layout\AppLayout.tsx:44:    document.documentElement.dataset.theme = theme
+  src\components\layout\AppLayout.tsx:45:    window.localStorage.setItem('mm-stitching-theme', theme)
+  src\components\layout\AppLayout.tsx:46:  }, [theme])
+  src\components\layout\AppLayout.tsx:47:
+  src\components\layout\AppLayout.tsx:48:  async function logout() {
+  src\components\layout\AppLayout.tsx:49:    try {
+  src\components\layout\AppLayout.tsx:74:
+  src\components\layout\AppLayout.tsx:75:  return (
+  src\components\layout\AppLayout.tsx:76:    <div className={`app-shell ${collapsed ? 'is-collapsed' : ''}`}>
+  src\components\layout\AppLayout.tsx:77:      <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
+  src\components\layout\AppLayout.tsx:78:        <div className="brand">
+> src\components\layout\AppLayout.tsx:79:          <img className="mm-brand-icon" src="/branding/brand-icon.png" alt="MM Stitching Art" />
+> src\components\layout\AppLayout.tsx:80:          <img className="mm-brand-horizontal" src="/branding/brand-logo.png" alt="MM Stitching Art Tailour" />
+  src\components\layout\AppLayout.tsx:81:          <button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={20} /></button>
+  src\components\layout\AppLayout.tsx:82:        </div>
+  src\components\layout\AppLayout.tsx:83:        <nav className="side-nav" aria-label="Primary navigation">
+  src\components\layout\AppLayout.tsx:84:          {navItems.filter(({ to }) => shopRole === 'owner' || !['/settings', '/reports'].includes(to)).map(({ to, label, icon: Icon }) => (
+  src\components\layout\AppLayout.tsx:85:            <NavLink key={to} to={to} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} onClick={() => setMobileOpen(false)}>
+  src\components\layout\AppLayout.tsx:86:              <Icon size={20} /><span>{label}</span>
+  src\components\layout\AppLayout.tsx:87:            </NavLink>
+  src\components\layout\AppLayout.tsx:88:          ))}
+  src\components\layout\AppLayout.tsx:97:      {mobileOpen && <button className="drawer-overlay" onClick={() => setMobileOpen(false)} aria-label="Close navigation overlay" />}
+  src\components\layout\AppLayout.tsx:98:      <div className="main-shell">
+  src\components\layout\AppLayout.tsx:99:        <header className="topbar">
+  src\components\layout\AppLayout.tsx:100:          <button className="menu-button" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={22} /></button>
+  src\components\layout\AppLayout.tsx:101:          <h1>{title}</h1>
+> src\components\layout\AppLayout.tsx:102:          <div className="profile"><div className="avatar">{(user?.email || 'U').charAt(0).toUpperCase()}</div><div><strong>{settings.shopName || 'M.M Stitching'}</strong><span>{shopRole === 'owner' ? 'Owner' : 'Staff'} · {user?.email}</span></div></div>
+  src\components\layout\AppLayout.tsx:103:          <button type="button" className="secondary refresh-button" onClick={() => void refreshRecords()} disabled={refreshing} aria-label="Refresh records" title="Refresh records">
+  src\components\layout\AppLayout.tsx:104:            <RefreshCw size={16} className={refreshing ? 'refresh-icon spinning' : 'refresh-icon'} />
+  src\components\layout\AppLayout.tsx:105:            <span>{refreshing ? 'Refreshing…' : 'Refresh'}</span>
+  src\components\layout\AppLayout.tsx:106:          </button>
+  src\components\layout\AppLayout.tsx:107:          <button type="button" className="secondary theme-toggle" onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} title={`Switch to ${theme === 'light' ? 
+'dark' : 'light'} mode`}>
+  src\components\layout\AppLayout.tsx:108:            {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+  src\components\layout\AppLayout.tsx:109:            <span>{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
+  src\components\layout\AppLayout.tsx:110:          </button>
+  src\pages\AdvancedSettings.tsx:228:
+  src\pages\AdvancedSettings.tsx:229:        records[table] = rows
+  src\pages\AdvancedSettings.tsx:230:      }
+  src\pages\AdvancedSettings.tsx:231:
+  src\pages\AdvancedSettings.tsx:232:      const backup = {
+> src\pages\AdvancedSettings.tsx:233:        application: 'MM STITCHING ART',
+  src\pages\AdvancedSettings.tsx:234:        version: 1,
+  src\pages\AdvancedSettings.tsx:235:        exportedAt: new Date().toISOString(),
+  src\pages\AdvancedSettings.tsx:236:        shopId,
+  src\pages\AdvancedSettings.tsx:237:        records,
+  src\pages\AdvancedSettings.tsx:238:      }
+  src\pages\AdvancedSettings.tsx:239:
+  src\pages\AdvancedSettings.tsx:240:      const blob = new Blob(
+  src\pages\AdvancedSettings.tsx:241:        [JSON.stringify(backup, null, 2)],
+  src\pages\CompleteAdminInvite.tsx:39:  if (loading) return <div className="loading-screen" role="status">Verifying invitation…</div>
+  src\pages\CompleteAdminInvite.tsx:40:
+  src\pages\CompleteAdminInvite.tsx:41:  return (
+  src\pages\CompleteAdminInvite.tsx:42:    <div className="login-page">
+  src\pages\CompleteAdminInvite.tsx:43:      <form className="login-card" onSubmit={submit}>
+> src\pages\CompleteAdminInvite.tsx:44:        <div className="login-brand mm-login-brand"><img src="/branding/brand-logo.png" alt="MM Stitching Art Tailour" /></div>
+  src\pages\CompleteAdminInvite.tsx:45:        <h2>Complete your invitation</h2>
+  src\pages\CompleteAdminInvite.tsx:46:        {user ? (
+  src\pages\CompleteAdminInvite.tsx:47:          <>
+  src\pages\CompleteAdminInvite.tsx:48:            <p>Set your password to activate shop access for {user.email}.</p>
+  src\pages\CompleteAdminInvite.tsx:49:            {error && <div className="alert error" role="alert">{error}</div>}
+  src\pages\CompleteAdminInvite.tsx:50:            <label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" minLength={8} required /></label>
+  src\pages\CompleteAdminInvite.tsx:51:            <label>Confirm password<input type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" minLength={8} required /></label>
+  src\pages\CompleteAdminInvite.tsx:52:            <button className="primary full" type="submit" disabled={submitting}>{submitting ? 'Activating account…' : 'Set password and continue'}</button>
+  src\pages\Dashboard.tsx:60:  }
+  src\pages\Dashboard.tsx:61:
+  src\pages\Dashboard.tsx:62:  return (
+  src\pages\Dashboard.tsx:63:    <div className="page">
+  src\pages\Dashboard.tsx:64:      <section className="welcome">
+> src\pages\Dashboard.tsx:65:        <div><span className="eyebrow">Good day</span><h2>Manage today’s tailoring work</h2><p>{formatDate(today)} · M.M Stitching Shop</p></div>
+  src\pages\Dashboard.tsx:66:        <div className="dashboard-clock" aria-label="Current shop time">
+  src\pages\Dashboard.tsx:67:          <span className="eyebrow"><Clock3 size={14} /> Shop time</span>
+  src\pages\Dashboard.tsx:68:          <time dateTime={clockNow.toISOString()}>{clockTime}</time>
+  src\pages\Dashboard.tsx:69:          <strong className="dashboard-clock-day">
+  src\pages\Dashboard.tsx:70:            {new Intl.DateTimeFormat('en-IN', {
+  src\pages\Dashboard.tsx:71:              weekday: 'long',
+  src\pages\Dashboard.tsx:72:              timeZone: 'Asia/Kolkata',
+  src\pages\Dashboard.tsx:73:            }).format(clockNow)}
+  src\pages\Login.tsx:57:  }
+  src\pages\Login.tsx:58:
+  src\pages\Login.tsx:59:  return (
+  src\pages\Login.tsx:60:    <div className="login-page">
+  src\pages\Login.tsx:61:      <form className="login-card" onSubmit={recoveryMode ? sendRecovery : submit}>
+> src\pages\Login.tsx:62:        <div className="login-brand mm-login-brand"><img src="/branding/brand-logo.png" alt="MM Stitching Art Tailour" /></div>
+  src\pages\Login.tsx:63:        <h2>{recoveryMode ? 'Reset your password' : 'Shop Login'}</h2>
+  src\pages\Login.tsx:64:        <p>{recoveryMode ? 'We will email a secure password reset link to your account.' : 'Sign in with an invited email and password'}</p>
+  src\pages\Login.tsx:65:        {configurationError && <div className="alert error" role="alert">{configurationError}</div>}
+  src\pages\Login.tsx:66:        {(error || authError) && <div className="alert error" role="alert">{error || authError}</div>}
+  src\pages\Login.tsx:67:        {recoverySent && <div className="alert success" role="status">If this email has an account, a password reset link has been sent.</div>}
+  src\pages\Login.tsx:68:        <label>Email address<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter email address" autoComplete="email" required /></label>
+  src\pages\Login.tsx:69:        {!recoveryMode && <label>Password<div className="password-input"><input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter password" autoComplete="current-password" required /><button type="button" 
+onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'}>{show ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></label>}
+  src\pages\Login.tsx:70:        <button className="primary full" type="submit" disabled={submitting || loading || Boolean(configurationError)}>{submitting ? 'Please wait…' : recoveryMode ? 'Send reset link' : 'Login'}</button>
+  src\pages\Orders.tsx:346:        <label>Payment method<select value={paymentMethod} onChange={(event) => { paymentIdempotencyKey.current = crypto.randomUUID(); setPaymentMethod(event.target.value) }}><option>Cash</option><option>UPI</option><option>Card</option><option>Bank 
+Transfer</option></select></label>
+  src\pages\Orders.tsx:347:        <label>Reference (optional)<input value={paymentReference} onChange={(event) => { paymentIdempotencyKey.current = crypto.randomUUID(); setPaymentReference(event.target.value) }} /></label>
+  src\pages\Orders.tsx:348:        <div className="modal-actions"><button className="secondary" type="button" onClick={() => setPaymentOrderId('')}>Cancel</button><button className="primary" type="submit" disabled={savingPayment}><IndianRupee size={16} />{savingPayment ? 'Saving…' : 'Save 
+Payment'}</button></div>
+  src\pages\Orders.tsx:349:      </form></div>}
+  src\pages\Orders.tsx:350:      {receiptOrder && <div className="modal-backdrop" onClick={() => setReceiptOrderId('')}><div className="modal receipt-print" role="dialog" aria-modal="true" aria-labelledby="receipt-title" onClick={(event) => event.stopPropagation()}>
+> src\pages\Orders.tsx:351:        <div className="modal-header receipt-actions"><h3 id="receipt-title">M.M Stitching · Receipt</h3><button className="icon-button" onClick={() => setReceiptOrderId('')} aria-label="Close receipt"><X size={18} /></button></div>
+  src\pages\Orders.tsx:352:        <p><strong>Slip:</strong> {receiptOrder.slipNumber} · <strong>Bill:</strong> {receiptOrder.billBookNumber}</p>
+  src\pages\Orders.tsx:353:        <p><strong>Customer:</strong> {customers.find((item) => item.id === receiptOrder.customerId)?.firstName} {customers.find((item) => item.id === receiptOrder.customerId)?.surname}</p>
+  src\pages\Orders.tsx:354:        <p><strong>Date:</strong> {formatDate(kolkataToday())} · <strong>Delivery:</strong> {formatDate(receiptOrder.deliveryDate)}</p>
+  src\pages\Orders.tsx:355:        <div className="table-wrap"><table><thead><tr><th>Garment</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>{receiptOrder.garments.map((garment) => <tr 
+key={garment.id}><td>{garment.name}</td><td>{garment.quantity}</td><td>₹{garment.charge.toFixed(2)}</td><td>₹{(garment.quantity * garment.charge).toFixed(2)}</td></tr>)}</tbody></table></div>
+  src\pages\Orders.tsx:356:        <p><strong>Subtotal:</strong> ₹{(receiptOrder.payment.total + receiptOrder.payment.discount).toFixed(2)} · <strong>Discount:</strong> ₹{receiptOrder.payment.discount.toFixed(2)} · <strong>Total:</strong> ₹{receiptOrder.payment.total.toFixed(2)}</p>
+  src\pages\Orders.tsx:357:        <p><strong>Paid:</strong> ₹{receiptOrder.payment.advance.toFixed(2)} · <strong>Balance:</strong> ₹{receiptOrder.payment.balance.toFixed(2)}</p>
+  src\pages\Orders.tsx:358:        <h4>Payment history</h4>{receiptOrder.payment.history.map((payment) => <p key={payment.id}>{formatDate(payment.receivedAt.slice(0, 10))} · {payment.method} · ₹{payment.amount.toFixed(2)}{payment.reference ? ` · ${payment.reference}` : ''}</p>)}
+> src\pages\Orders.tsx:359:        <div className="modal-actions receipt-actions"><button className="secondary" onClick={() => setReceiptOrderId('')}>Close</button><button className="primary" onClick={() => window.print()}><Printer size={16} />Print / Save PDF</button></div>
+  src\pages\Orders.tsx:360:      </div></div>}
+  src\pages\Orders.tsx:361:    </div>
+  src\pages\Orders.tsx:362:  )
+  src\pages\Orders.tsx:363:}
+> src\pages\Reports.tsx:1:import { printBusinessReport } from '../utils/reportPrint'
+  src\pages\Reports.tsx:2:import { useEffect, useState, type FormEvent } from 'react'
+  src\pages\Reports.tsx:3:import { useApp } from '../context/appContext'
+  src\pages\Reports.tsx:4:import { getSupabaseClient } from '../lib/supabase'
+  src\pages\Reports.tsx:5:import { kolkataToday } from '../utils/dates'
+  src\pages\Reports.tsx:6:import './Reports.css'
+  src\pages\Reports.tsx:7:
+  src\pages\Reports.tsx:8:type Booking = {id:string; customer_id:string; booking_date:string; status:string; total_amount:number}
+  src\pages\Reports.tsx:9:type Invoice = {booking_id:string; balance_amount:number | null; discount_amount:number}
+  src\pages\Reports.tsx:112:    ]
+  src\pages\Reports.tsx:113:  )
+  src\pages\Reports.tsx:114:}
+  src\pages\Reports.tsx:115:
+  src\pages\Reports.tsx:116: function csv(){if(!data||!t)return;const rows=[['Period','Customers','Bookings','Order value','Collected','Discount','Outstanding','Expenses','Net cash'],[`${start} to before 
+${end}`,t.customers,t.bookings,t.value,t.collected,t.discount,t.outstanding,t.spent,t.net],...breakdown.map(b=>[b.label,b.customers,b.bookings,b.value,b.collected,b.discount,b.outstanding,b.spent,b.net]),[],['Expense 
+date','Description','Category','Amount'],...data.expenses.map(e=>[e.expense_date,e.description,e.category,e.amount]),[],['Payment date','Method','Amount'],...data.payments.map(p=>[p.received_at,p.payment_method,p.amount])];const 
+text=rows.map(r=>r.map(v=>'"'+String(v).replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\uFEFF',text],{type:'text/csv;charset=utf-8'}));const 
+a=document.createElement('a');a.href=url;a.download=`MM-Reports-${start}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+> src\pages\Reports.tsx:117: return <div className="page reports-page"><section className="panel"><div className="report-toolbar"><div><span className="eyebrow">A LOOK BACK</span><h2>Your work, accounted for</h2><p>MM STITCHING ART · Business earnings and payments</p></div><div 
+className="report-controls"><label>Period<select value={mode} onChange={e=>change(()=>setMode(e.target.value))}><option value="month">Monthly</option><option value="year">Yearly</option><option value="custom">Custom period</option></select></label>{mode!=='custom'&&<label>Year<input type="number" 
+min="1900" max="9998" value={year} onChange={e=>{const n=Number(e.target.value);if(n>=1900&&n<=9998)change(()=>setYear(n))}}/></label>}{mode==='month'&&<label>Month<select value={month} onChange={e=>change(()=>setMonth(e.target.value))}>{Array.from({length:12},(_,i)=><option key={i} 
+value={String(i+1).padStart(2,'0')}>{new Date(2000,i,1).toLocaleString('en',{month:'long'})}</option>)}</select></label>}{mode==='custom'&&<><label>From<input type="date" value={customStart} onChange={e=>change(()=>setCustomStart(e.target.value))}/></label><label>To<input type="date" 
+value={customEnd} onChange={e=>change(()=>setCustomEnd(e.target.value))}/></label></>}<button className="secondary" disabled={!t || !!error || busy || !valid} onClick={printReport}>Earnings PDF</button><button className="secondary" disabled={!t} onClick={csv}>CSV 
+backup</button></div></div>{error&&<div className="alert error">{error} <button onClick={()=>change(()=>setRevision(v=>v+1))}>Retry</button></div>}{!valid?<p>Select a valid date range.</p>:!t?<p>Loading report…</p>:<><p>Period: {start} to {new 
+Date(Date.parse(end+'T00:00:00Z')-86400000).toISOString().slice(0,10)}</p><div className="report-grid">{[['Customers',t.customers,'Unique booked customers'],['Bookings',t.bookings,'Non-cancelled orders'],['Collected',money(t.collected),'Payments received in period'],['Order 
+value',money(t.value),'Non-cancelled order totals'],['Discount',money(t.discount),'Selected bookings'],['Outstanding',money(t.outstanding),'Current balance on selected bookings'],['Expenses',money(t.spent),'Recorded expenses'],['Net cash earnings',money(t.net),'Collections minus 
+expenses']].map(([label,value,note])=><article key={label} className="report-stat"><span>{label}</span><strong>{value}</strong><small>{note}</small></article>)}</div>{breakdown.length>0&&<div className="report-scroll"><h3>Monthly breakdown</h3><table><thead><tr>{['Month','Bookings','Order 
+value','Collected','Expenses','Net cash','Outstanding'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{breakdown.map(b=><tr key={b.label}><td>{b.label}</td><td>{b.bookings}</td>{[b.value,b.collected,b.spent,b.net,b.outstanding].map((v,i)=><td 
+key={i}>{money(v)}</td>)}</tr>)}<tr><th>Total</th><td>{t.bookings}</td>{[t.value,t.collected,t.spent,t.net,t.outstanding].map((v,i)=><td key={i}>{money(v)}</td>)}</tr></tbody></table></div>}</>}</section><section className="panel"><h2>Manage expenses</h2><form className="report-controls 
+report-expense-form" onSubmit={save}><label>Description<input required maxLength={240} value={description} onChange={e=>setDescription(e.target.value)}/></label><label>Category<input required maxLength={100} value={category} onChange={e=>setCategory(e.target.value)}/></label><label>Amount (₹)<input 
+required type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)}/></label><label>Date<input required type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><button className="secondary" disabled={busy}>{editing?'Save expense':'Add 
+expense'}</button>{editing&&<button type="button" onClick={reset}>Cancel</button>}</form><div className="report-scroll"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th className="report-actions">Actions</th></tr></thead><tbody>{data?.expenses.map(e=><tr 
+key={e.id}><td>{e.expense_date}</td><td>{e.description}</td><td>{e.category}</td><td>{money(e.amount)}</td><td className="report-actions"><button disabled={busy} 
+onClick={()=>{setEditing(e.id);setDescription(e.description);setCategory(e.category);setAmount(String(e.amount));setDate(e.expense_date)}}>Edit</button> <button disabled={busy} onClick={()=>void remove(e.id)}>Delete</button></td></tr>)}</tbody></table></div></section></div>
+  src\pages\Reports.tsx:118:}
+  src\pages\ResetPassword.tsx:35:  if (loading) return <div className="loading-screen" role="status">Checking your reset link…</div>
+  src\pages\ResetPassword.tsx:36:
+  src\pages\ResetPassword.tsx:37:  return (
+  src\pages\ResetPassword.tsx:38:    <div className="login-page">
+  src\pages\ResetPassword.tsx:39:      <form className="login-card" onSubmit={submit}>
+> src\pages\ResetPassword.tsx:40:        <div className="login-brand mm-login-brand"><img src="/branding/brand-logo.png" alt="MM Stitching Art Tailour" /></div>
+  src\pages\ResetPassword.tsx:41:        <h2>Choose a new password</h2>
+  src\pages\ResetPassword.tsx:42:        {user ? (
+  src\pages\ResetPassword.tsx:43:          <>
+  src\pages\ResetPassword.tsx:44:            <p>Set a new password for {user.email}.</p>
+  src\pages\ResetPassword.tsx:45:            {error && <div className="alert error" role="alert">{error}</div>}
+  src\pages\ResetPassword.tsx:46:            <label>New password<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+  src\pages\ResetPassword.tsx:47:            <label>Confirm new password<input type="password" autoComplete="new-password" minLength={8} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required /></label>
+  src\pages\ResetPassword.tsx:48:            <button className="primary full" type="submit" disabled={submitting}>{submitting ? 'Updating…' : 'Update password'}</button>
+  src\utils\reportPrint.ts:61:  reportWindow.document.write(`
+  src\utils\reportPrint.ts:62:    <!DOCTYPE html>
+  src\utils\reportPrint.ts:63:    <html lang="en">
+  src\utils\reportPrint.ts:64:    <head>
+  src\utils\reportPrint.ts:65:      <meta charset="UTF-8">
+> src\utils\reportPrint.ts:66:      <title>MM STITCHING ART - Earnings Report</title>
+  src\utils\reportPrint.ts:67:      <style>
+  src\utils\reportPrint.ts:68:        @page {
+  src\utils\reportPrint.ts:69:          size: A4 portrait;
+  src\utils\reportPrint.ts:70:          margin: 14mm;
+  src\utils\reportPrint.ts:71:        }
+  src\utils\reportPrint.ts:72:
+  src\utils\reportPrint.ts:73:        * { box-sizing: border-box; }
+  src\utils\reportPrint.ts:74:
+  src\utils\reportPrint.ts:177:          }
+  src\utils\reportPrint.ts:178:        }
+  src\utils\reportPrint.ts:179:      </style>
+  src\utils\reportPrint.ts:180:    </head>
+  src\utils\reportPrint.ts:181:    <body>
+> src\utils\reportPrint.ts:182:      <button class="print-button" onclick="window.print()">
+  src\utils\reportPrint.ts:183:        Print / Save as PDF
+  src\utils\reportPrint.ts:184:      </button>
+  src\utils\reportPrint.ts:185:
+  src\utils\reportPrint.ts:186:      <header>
+> src\utils\reportPrint.ts:187:        <h1>MM STITCHING ART</h1>
+  src\utils\reportPrint.ts:188:        <p>BUSINESS EARNINGS REPORT</p>
+  src\utils\reportPrint.ts:189:        <p><strong>Period:</strong> ${escapeHtml(period)}</p>
+  src\utils\reportPrint.ts:190:      </header>
+  src\utils\reportPrint.ts:191:
+  src\utils\reportPrint.ts:192:      ${content}
+  src\utils\reportPrint.ts:193:
+  src\utils\reportPrint.ts:194:      <footer>
+> src\utils\reportPrint.ts:195:        MM STITCHING ART | Business Financial Report
+  src\utils\reportPrint.ts:196:        <p>Outstanding amounts reflect current unpaid balances.</p>
+  src\utils\reportPrint.ts:197:      </footer>
+  src\utils\reportPrint.ts:198:    </body>
+  src\utils\reportPrint.ts:199:    </html>
+  src\utils\reportPrint.ts:200:  `)
+  src\utils\reportPrint.ts:201:
+  src\utils\reportPrint.ts:202:  reportWindow.document.close()
+  src\utils\reportPrint.ts:203:  reportWindow.focus()
+  src\utils\reportPrint.ts:204:
+  src\utils\reportPrint.ts:205:  void reportWindow.document.fonts.ready.then(() => {
+  src\utils\reportPrint.ts:206:    reportWindow.requestAnimationFrame(() => {
+> src\utils\reportPrint.ts:207:      reportWindow.print()
+  src\utils\reportPrint.ts:208:    })
+  src\utils\reportPrint.ts:209:  })
+  src\utils\reportPrint.ts:210:}
+  src\utils\whatsapp.ts:50:    month: 'short',
+  src\utils\whatsapp.ts:51:    timeZone: 'UTC',
+  src\utils\whatsapp.ts:52:  }).format(new Date(`${order.deliveryDate}T00:00:00Z`))
+  src\utils\whatsapp.ts:53:
+  src\utils\whatsapp.ts:54:  return [
+> src\utils\whatsapp.ts:55:    '*MM STITCHING ART*',
+  src\utils\whatsapp.ts:56:    `*RECEIPT - SLIP #${order.slipNumber.replace(/^MM-/i, '').padStart(4, '0')}*`,
+  src\utils\whatsapp.ts:57:    '━━━━━━━━━━━━━━━━━━━━',
+  src\utils\whatsapp.ts:58:    `Customer: ${customer.firstName} ${customer.surname}`.trim(),
+  src\utils\whatsapp.ts:59:    `Delivery: ${delivery} ${order.deliveryDate.slice(0, 4)}`,
+  src\utils\whatsapp.ts:60:    '━━━━━━━━━━━━━━━━━━━━',
+  src\utils\whatsapp.ts:61:    '*ITEM DETAILS*',
+  src\utils\whatsapp.ts:62:    ...order.garments.map((garment, index) =>
+  src\utils\whatsapp.ts:63:      `${index + 1}. ${garment.name} × ${garment.quantity}`
+  src\utils\whatsapp.ts:70:    `Paid Amount: ${money(payment.advance)}`,
+  src\utils\whatsapp.ts:71:    `*Balance Due: ${money(payment.balance)}*`,
+  src\utils\whatsapp.ts:72:    `Payment: ${paymentMethod}`,
+  src\utils\whatsapp.ts:73:    '━━━━━━━━━━━━━━━━━━━━',
+  src\utils\whatsapp.ts:74:    'Thank you for choosing',
+> src\utils\whatsapp.ts:75:    '*MM STITCHING ART*',
+  src\utils\whatsapp.ts:76:  ].join('\n')
+  src\utils\whatsapp.ts:77:}
+  src\utils\whatsapp.ts:78:
+  src\utils\whatsapp.ts:79:export function createWhatsAppUrl(
+  src\utils\whatsapp.ts:80:  mobile: string,
+  src\utils\whatsapp.ts:81:  message: string
+  src\utils\whatsapp.ts:82:): string | null {
+  src\utils\whatsapp.ts:83:  const number = normalizeWhatsAppNumber(mobile)
+
+
+
+=== REPORT PRINT SOURCE ===
+type Cell = string | number
+
+type ReportSection = {
+  title: string
+  headers: string[]
+  rows: Cell[][]
+}
+
+function escapeHtml(value: Cell): string {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[char] ?? char)
+}
+
+export function printBusinessReport(
+  period: string,
+  sections: ReportSection[],
+): void {
+  const reportWindow = window.open(
+    '',
+    '_blank',
+    'width=1000,height=850'
+  )
+
+  if (!reportWindow) {
+    window.alert('Allow pop-ups to print the earnings report.')
+    return
+  }
+
+  const content = sections.map(section => `
+    <section>
+      <h2>${escapeHtml(section.title)}</h2>
+      <table>
+        <thead>
+          <tr>${section.headers.map(h =>
+            `<th>${escapeHtml(h)}</th>`
+          ).join('')}</tr>
+        </thead>
+        <tbody>
+          ${section.rows.length
+            ? section.rows.map(row => `
+              <tr>${row.map(cell =>
+                `<td>${escapeHtml(cell)}</td>`
+              ).join('')}</tr>
+            `).join('')
+            : `<tr><td colspan="${section.headers.length}">
+                No records for this period.
+              </td></tr>`
+          }
+        </tbody>
+      </table>
+    </section>
+  `).join('')
+
+  reportWindow.document.open()
+
+  reportWindow.document.write(`
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8">
+      <title>MM STITCHING ART - Earnings Report</title>
+      <style>
+        @page {
+          size: A4 portrait;
+          margin: 14mm;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+          margin: 0;
+          background: white;
+          color: #172438;
+          font-family: Arial, sans-serif;
+          font-size: 11px;
+          line-height: 1.5;
+        }
+
+        header {
+          text-align: center;
+          border-bottom: 2px solid #b49458;
+          padding-bottom: 14px;
+          margin-bottom: 18px;
+        }
+
+        h1 {
+          font-size: 25px;
+          margin: 0;
+          letter-spacing: 1px;
+        }
+
+        h2 {
+          font-size: 14px;
+          margin: 18px 0 8px;
+          break-after: avoid;
+        }
+
+        p { margin: 5px 0; }
+
+        table {
+          width: 100%;
+          border-collapse: collapse;
+          margin-bottom: 14px;
+          table-layout: auto;
+        }
+
+        th, td {
+          border: 1px solid #d5d9df;
+          padding: 7px 8px;
+          vertical-align: top;
+          overflow-wrap: anywhere;
+        }
+
+        th {
+          background: #172438;
+          color: white;
+          text-align: left;
+          font-size: 10px;
+        }
+
+        td:last-child {
+          text-align: right;
+        }
+
+        tr:nth-child(even) {
+          background: #f5f6f8;
+        }
+
+        thead {
+          display: table-header-group;
+        }
+
+        tr {
+          break-inside: avoid;
+          page-break-inside: avoid;
+        }
+
+        footer {
+          border-top: 1px solid #b49458;
+          padding-top: 10px;
+          margin-top: 20px;
+          text-align: center;
+          color: #666;
+          font-size: 10px;
+        }
+
+        .print-button {
+          padding: 10px 20px;
+          background: #172438;
+          color: white;
+          border: 0;
+          cursor: pointer;
+          margin-bottom: 16px;
+        }
+
+        @media screen {
+          body {
+            max-width: 900px;
+            margin: 25px auto;
+            padding: 20px;
+          }
+        }
+
+        @media print {
+          .print-button {
+            display: none !important;
+          }
+
+          body {
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
+          }
+        }
+      </style>
+    </head>
+    <body>
+      <button class="print-button" onclick="window.print()">
+        Print / Save as PDF
+      </button>
+
+      <header>
+        <h1>MM STITCHING ART</h1>
+        <p>BUSINESS EARNINGS REPORT</p>
+        <p><strong>Period:</strong> ${escapeHtml(period)}</p>
+      </header>
+
+      ${content}
+
+      <footer>
+        MM STITCHING ART | Business Financial Report
+        <p>Outstanding amounts reflect current unpaid balances.</p>
+      </footer>
+    </body>
+    </html>
+  `)
+
+  reportWindow.document.close()
+  reportWindow.focus()
+
+  void reportWindow.document.fonts.ready.then(() => {
+    reportWindow.requestAnimationFrame(() => {
+      reportWindow.print()
+    })
+  })
+}
+

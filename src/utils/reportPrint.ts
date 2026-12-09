@@ -1,4 +1,4 @@
-﻿type Cell = string | number
+type Cell = string | number
 
 type ReportSection = {
   title: string
@@ -79,6 +79,16 @@ export function printBusinessReport(
           font-family: Arial, sans-serif;
           font-size: 11px;
           line-height: 1.5;
+        }
+
+        .mm-report-logo {
+          display: block;
+          width: 300px;
+          max-width: 100%;
+          height: auto;
+          object-fit: contain;
+          margin: 0 auto 12px;
+          background: white;
         }
 
         header {
@@ -184,7 +194,11 @@ export function printBusinessReport(
       </button>
 
       <header>
-        <h1>MM STITCHING ART</h1>
+        <img
+          class="mm-report-logo"
+          src="${escapeHtml(new URL('/branding/brand-logo.png', window.location.origin).href)}"
+          alt="MM STITCHING ART"
+        />
         <p>BUSINESS EARNINGS REPORT</p>
         <p><strong>Period:</strong> ${escapeHtml(period)}</p>
       </header>
@@ -202,7 +216,12 @@ export function printBusinessReport(
   reportWindow.document.close()
   reportWindow.focus()
 
-  void reportWindow.document.fonts.ready.then(() => {
+  void Promise.all([
+    reportWindow.document.fonts.ready,
+    ...Array.from(reportWindow.document.images).map(image =>
+      image.decode().catch(() => undefined)
+    ),
+  ]).then(() => {
     reportWindow.requestAnimationFrame(() => {
       reportWindow.print()
     })

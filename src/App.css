@@ -295,3 +295,54 @@
 }
 
 /* END DASHBOARD WEEKDAY */
+
+/* MM RECEIPT BRANDING */
+
+.mm-receipt-brand {
+    text-align: center;
+    padding: 12px 8px;
+    margin-bottom: 16px;
+    border-bottom: 2px solid #b49458;
+    break-inside: avoid;
+}
+
+.mm-receipt-brand img {
+    display: block;
+    width: 280px;
+    max-width: 100%;
+    height: auto;
+    object-fit: contain;
+    background: #ffffff;
+    padding: 6px;
+    border-radius: 6px;
+    margin: 0 auto 10px;
+    box-sizing: border-box;
+}
+
+.mm-receipt-brand h3 {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 8px 0;
+    color: inherit;
+}
+
+@media print {
+    .mm-receipt-brand {
+        background: #ffffff !important;
+        color: #172438 !important;
+        padding: 8px 0;
+        margin-bottom: 14px;
+        break-inside: avoid;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    .mm-receipt-brand img {
+        width: 70mm;
+        max-width: 100%;
+        height: auto;
+        padding: 0;
+    }
+}
+
+/* END MM RECEIPT BRANDING */

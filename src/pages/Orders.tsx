@@ -349,6 +349,14 @@ export default function Orders() {
       </form></div>}
       {receiptOrder && <div className="modal-backdrop" onClick={() => setReceiptOrderId('')}><div className="modal receipt-print" role="dialog" aria-modal="true" aria-labelledby="receipt-title" onClick={(event) => event.stopPropagation()}>
         <div className="modal-header receipt-actions"><h3 id="receipt-title">M.M Stitching · Receipt</h3><button className="icon-button" onClick={() => setReceiptOrderId('')} aria-label="Close receipt"><X size={18} /></button></div>
+        <div className="mm-receipt-brand">
+          <img
+            src="/branding/brand-logo.png"
+            alt="MM Stitching Art"
+            loading="eager"
+          />
+          <h3>Customer Receipt</h3>
+        </div>
         <p><strong>Slip:</strong> {receiptOrder.slipNumber} · <strong>Bill:</strong> {receiptOrder.billBookNumber}</p>
         <p><strong>Customer:</strong> {customers.find((item) => item.id === receiptOrder.customerId)?.firstName} {customers.find((item) => item.id === receiptOrder.customerId)?.surname}</p>
         <p><strong>Date:</strong> {formatDate(kolkataToday())} · <strong>Delivery:</strong> {formatDate(receiptOrder.deliveryDate)}</p>
@@ -356,7 +364,13 @@ export default function Orders() {
         <p><strong>Subtotal:</strong> ₹{(receiptOrder.payment.total + receiptOrder.payment.discount).toFixed(2)} · <strong>Discount:</strong> ₹{receiptOrder.payment.discount.toFixed(2)} · <strong>Total:</strong> ₹{receiptOrder.payment.total.toFixed(2)}</p>
         <p><strong>Paid:</strong> ₹{receiptOrder.payment.advance.toFixed(2)} · <strong>Balance:</strong> ₹{receiptOrder.payment.balance.toFixed(2)}</p>
         <h4>Payment history</h4>{receiptOrder.payment.history.map((payment) => <p key={payment.id}>{formatDate(payment.receivedAt.slice(0, 10))} · {payment.method} · ₹{payment.amount.toFixed(2)}{payment.reference ? ` · ${payment.reference}` : ''}</p>)}
-        <div className="modal-actions receipt-actions"><button className="secondary" onClick={() => setReceiptOrderId('')}>Close</button><button className="primary" onClick={() => window.print()}><Printer size={16} />Print / Save PDF</button></div>
+        <div className="modal-actions receipt-actions"><button className="secondary" onClick={() => setReceiptOrderId('')}>Close</button><button className="primary" onClick={async () => {
+          const logo = document.querySelector<HTMLImageElement>('.mm-receipt-brand img')
+          if (logo) {
+            await logo.decode().catch(() => undefined)
+          }
+          window.print()
+        }}><Printer size={16} />Print / Save PDF</button></div>
       </div></div>}
     </div>
   )
