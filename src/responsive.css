@@ -208,7 +208,7 @@
 
   .topbar h1 {
     flex: 1;
-    font-size: 16px;
+    font-size: 17px;
   }
 
   .menu-button,
@@ -231,7 +231,7 @@
   }
 
   .page-heading h2 {
-    font-size: 21px;
+    font-size: 22px;
   }
 
   .heading-actions {
@@ -434,6 +434,6 @@
   }
 
   .summary-card strong {
-    font-size: 16px;
+    font-size: 17px;
   }
 }
