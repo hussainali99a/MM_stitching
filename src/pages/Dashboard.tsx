@@ -10,6 +10,9 @@ export default function Dashboard() {
   const today = kolkataToday()
   const active = orders.filter((order) => !['Delivered', 'Cancelled'].includes(order.status))
   const pending = orders.filter((order) => order.status === 'Pending')
+  const delivered = orders
+    .filter((order) => order.status === 'Delivered')
+    .sort((a, b) => b.bookingDate.localeCompare(a.bookingDate))
   const todayDeliveries = orders.filter((order) => order.deliveryDate === today && !['Cancelled', 'Delivered'].includes(order.status))
   const overdueDeliveries = orders.filter((order) => order.deliveryDate < today && !['Delivered', 'Cancelled'].includes(order.status))
   const allTasks = active.flatMap((order) => order.garments.map((garment) => ({ order, garment })))
@@ -28,6 +31,7 @@ export default function Dashboard() {
     { label: "Today's Cutting", value: todayCutting.length, icon: Scissors, tone: 'blue' },
     { label: 'Overdue Cutting', value: overdueCutting.length, icon: AlertTriangle, tone: 'red' },
     { label: 'Ready Orders', value: ready.length, icon: CheckCircle2, tone: 'green' },
+    { label: 'Completed Orders', value: delivered.length, icon: CheckCircle2, tone: 'green' },
     { label: 'Outstanding', value: `₹${outstanding.toLocaleString('en-IN')}`, icon: IndianRupee, tone: 'gold' },
     { label: 'Payments Collected', value: `₹${revenue.toLocaleString('en-IN')}`, icon: IndianRupee, tone: 'green' },
   ]
@@ -77,7 +81,7 @@ export default function Dashboard() {
           <div className="panel-header"><div><span className="eyebrow">Latest activity</span><h3>Recent Bookings</h3></div></div>
           <div className="table-wrap"><table><thead><tr><th>Slip No.</th><th>Customer</th><th>Garments</th><th>Delivery</th><th>Status</th></tr></thead><tbody>
             {[...orders].sort((a, b) => b.bookingDate.localeCompare(a.bookingDate)).slice(0, 5).map((order) => (
-              <tr key={order.id}><td><strong>{order.slipNumber}</strong></td><td>{customerName(order.customerId)}</td><td>{order.garments.map((g) => g.name).join(', ')}</td><td>{formatDate(order.deliveryDate)}</td><td><span className={`status ${order.status === 'Ready' ? 'green' : order.status === 'Cancelled' ? 'gray' : 'amber'}`}>{order.status}</span></td></tr>
+              <tr key={order.id}><td><strong>{order.slipNumber}</strong></td><td>{customerName(order.customerId)}</td><td>{order.garments.map((g) => g.name).join(', ')}</td><td>{formatDate(order.deliveryDate)}</td><td><span className={`status ${['Ready', 'Delivered'].includes(order.status) ? 'green' : order.status === 'Cancelled' ? 'gray' : 'amber'}`}>{order.status}</span></td></tr>
             ))}
           </tbody></table></div>
         </section>
@@ -87,6 +91,13 @@ export default function Dashboard() {
           {orders.filter((order) => order.deliveryDate >= today && order.deliveryDate <= addDays(today, 7) && !['Cancelled', 'Delivered'].includes(order.status)).slice(0, 4).map((order) => (
             <div className="list-row" key={order.id}><div className="date-box"><strong>{order.deliveryDate.slice(-2)}</strong><span>{formatDate(order.deliveryDate).split(' ')[1]}</span></div><div className="list-main"><strong>{customerName(order.customerId)}</strong><span>{order.slipNumber}</span></div></div>
           ))}
+        </section>
+
+        <section className="panel">
+          <div className="panel-header"><div><span className="eyebrow">Completed</span><h3>Delivered Orders</h3></div><button className="text-button" onClick={() => navigate('/orders')}>View all</button></div>
+          {delivered.length ? delivered.slice(0, 4).map((order) => (
+            <div className="list-row" key={order.id}><div className="cut-icon"><CheckCircle2 size={16} /></div><div className="list-main"><strong>{customerName(order.customerId)}</strong><span>{order.slipNumber} · {order.garments.map((g) => g.name).join(', ')}</span></div><span className="status green">Delivered</span></div>
+          )) : <div className="empty-inline">No delivered orders yet.</div>}
         </section>
       </div>
     </div>

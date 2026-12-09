@@ -11,10 +11,26 @@
   --navy-soft: #23334a;
   --gold: #b58a45;
   --ivory: #f7f5ef;
+  --surface: #ffffff;
+  --text-primary: #1f2937;
+  --text-muted: #7a8493;
   --border: #e5e1d7;
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  color: #e5e7eb;
+  background: #111827;
+  --navy: #0b1220;
+  --navy-soft: #182337;
+  --ivory: #111827;
+  --surface: #1f2937;
+  --text-primary: #e5e7eb;
+  --text-muted: #aab5c4;
+  --border: #374151;
+}
+
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--ivory); color: var(--text-primary); }
 button, input, textarea, select { font: inherit; }
 button { cursor: pointer; }

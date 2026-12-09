@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, UserPlus, Users, ClipboardList, CalendarDays, Ruler, Settings, LogOut, Menu, X, Scissors, ChevronLeft, ChartNoAxesCombined } from 'lucide-react'
+import { LayoutDashboard, UserPlus, Users, ClipboardList, CalendarDays, Ruler, Settings, LogOut, Menu, X, Scissors, ChevronLeft, ChartNoAxesCombined, RefreshCw, Moon, Sun } from 'lucide-react'
 import { useAuth } from '../../context/authContext'
 import { useApp } from '../../context/appContext'
 
@@ -27,14 +27,23 @@ const titles: Record<string, string> = {
 }
 
 export default function AppLayout() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => (
+    window.localStorage.getItem('mm-stitching-theme') === 'dark' ? 'dark' : 'light'
+  ))
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
+  const [refreshing, setRefreshing] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
   const { user, signOut } = useAuth()
   const { shopId, shopRole, loading, error, reload, settings } = useApp()
   const title = location.pathname.startsWith('/customers/') ? 'Customer Profile' : titles[location.pathname] || 'M.M Stitching'
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme
+    window.localStorage.setItem('mm-stitching-theme', theme)
+  }, [theme])
 
   async function logout() {
     try {
@@ -42,6 +51,16 @@ export default function AppLayout() {
       navigate('/login', { replace: true })
     } catch (signOutError) {
       setLogoutError(signOutError instanceof Error ? signOutError.message : 'Unable to sign out.')
+    }
+  }
+
+  async function refreshRecords() {
+    if (refreshing) return
+    setRefreshing(true)
+    try {
+      await reload()
+    } finally {
+      setRefreshing(false)
     }
   }
 
@@ -81,6 +100,14 @@ export default function AppLayout() {
           <button className="menu-button" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={22} /></button>
           <h1>{title}</h1>
           <div className="profile"><div className="avatar">{(user?.email || 'U').charAt(0).toUpperCase()}</div><div><strong>{settings.shopName || 'M.M Stitching'}</strong><span>{shopRole === 'owner' ? 'Owner' : 'Staff'} · {user?.email}</span></div></div>
+          <button type="button" className="secondary refresh-button" onClick={() => void refreshRecords()} disabled={refreshing} aria-label="Refresh records" title="Refresh records">
+            <RefreshCw size={16} className={refreshing ? 'refresh-icon spinning' : 'refresh-icon'} />
+            <span>{refreshing ? 'Refreshing…' : 'Refresh'}</span>
+          </button>
+          <button type="button" className="secondary theme-toggle" onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>
+            {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+            <span>{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
+          </button>
         </header>
         {logoutError && <div className="alert error" role="alert">{logoutError}</div>}
         <main className="content"><Outlet /></main>

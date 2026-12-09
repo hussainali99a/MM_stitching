@@ -3,7 +3,7 @@ import type { GarmentType } from '../types'
 export const GARMENTS: GarmentType[] = [
   { id: 'kurta', name: 'Kurta', fields: ['Length', 'Chest', 'Stomach', 'Daman', 'Shoulder', 'Sleeve Length', 'Sleeve Monde', 'Cuff', 'Neck'], charge: 650 },
   { id: 'kali-kurta', name: 'Kali Kurta', fields: ['Length', 'Chest', 'Stomach', 'Daman', 'Shoulder', 'Sleeve Length', 'Cuff', 'Neck'], charge: 650 },
-  { id: 'saya', name: 'Saya', fields: ['Length', 'Chest', 'Shoulder', 'Sleeves', 'Neck', 'Hip'], charge: 700 },
+  { id: 'saya', name: 'Saya', fields: ['Length', 'Chest', 'Shoulder', 'Sleeves', 'Neck', 'Hip'], charge: 650 },
   { id: 'trouser', name: 'Trouser', fields: ['Length', 'Waist', 'Hip', 'Thigh', 'Knee', 'Bottom'], charge: 600 },
   { id: 'nada-pajama', name: 'Nada Pajama', fields: ['Length', 'Waist', 'Hip', 'Thigh', 'Bottom'], charge: 600 },
   { id: 'elastic-trouser', name: 'Elastic Trouser', fields: ['Length', 'Waist', 'Hip', 'Thigh', 'Knee', 'Bottom'], charge: 600 },

@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Search, RotateCcw } from 'lucide-react'
+import { ArrowRight, CalendarDays, RotateCcw, Ruler, Search, UserRound } from 'lucide-react'
 import { useApp } from '../context/appContext'
 import { formatDate } from '../utils/dates'
 
@@ -28,32 +28,107 @@ export default function Measurements() {
     (currentPage - 1) * 30,
     currentPage * 30
   )
+
   return (
-    <div className="page"><div className="page-heading"><div><span className="eyebrow">Independent records</span><h2>Measurements</h2></div></div>
-      <section className="panel"><div className="filter-row"><div className="search-box"><Search size={18} /><input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} placeholder="Search customer or garment" /></div></div>
-        {filtered.length ? <div className="measurement-history-grid">{visible.map((version) => {
-          const customer = customersById.get(version.customerId)
-          return <article className="history-card" key={version.id}><div className="history-card-head"><div><strong>{version.garmentName} · Version {version.versionNumber}</strong><span>{customer ? `${customer.firstName} ${customer.surname} · ${customer.mobile}` : 'Customer unavailable'}</span><span>{version.mode} · {version.unit}</span></div><span className="status gray">{formatDate(version.createdAt)}</span></div><div className="mini-fields">{version.fields.map((field) => <div key={field.key}><span>{field.label}</span><strong>{field.value || '—'} {version.unit === 'Inches' ? 'in' : 'cm'}</strong></div>)}</div><button className="text-button" onClick={() => navigate(`/booking?customer=${version.customerId}&measurementVersion=${version.id}`)} disabled={!customer}><RotateCcw size={14} />Reuse this version</button></article>
-        })}</div> : <div className="empty-state"><Search size={28} /><h3>No saved measurement versions</h3><p>Save measurements from a booking to see version history here.</p></div>}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 12,
-          paddingTop: 16
-        }}>
-          <span>{filtered.length.toLocaleString('en-IN')} measurement versions</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button className="secondary"
+    <div className="page">
+      <div className="page-heading">
+        <div>
+          <span className="eyebrow">Independent records</span>
+          <h2>Measurements</h2>
+          <p className="measurements-description">Browse saved measurement sets and reuse them for future bookings.</p>
+        </div>
+      </div>
+      <section className="panel measurements-panel">
+        <div className="measurement-toolbar">
+          <div className="search-box measurement-search">
+            <Search size={18} />
+            <input
+              value={query}
+              onChange={(e) => { setQuery(e.target.value); setPage(1) }}
+              placeholder="Search customer or garment"
+            />
+          </div>
+          <div className="measurement-count">
+            <Ruler size={16} />
+            <strong>{filtered.length.toLocaleString('en-IN')}</strong>
+            <span>{filtered.length === 1 ? 'saved version' : 'saved versions'}</span>
+          </div>
+        </div>
+
+        {filtered.length ? (
+          <div className="measurement-history-grid">
+            {visible.map((version) => {
+              const customer = customersById.get(version.customerId)
+              return (
+                <article className="history-card" key={version.id}>
+                  <header className="history-card-head">
+                    <div className="history-card-title">
+                      <span className="measurement-card-icon"><Ruler size={17} /></span>
+                      <div className="history-card-heading">
+                        <strong>{version.garmentName}</strong>
+                        <span className="measurement-version">Version {version.versionNumber}</span>
+                      </div>
+                    </div>
+                    <time className="measurement-date" dateTime={version.createdAt}>
+                      <CalendarDays size={14} />
+                      {formatDate(version.createdAt)}
+                    </time>
+                    <div className="history-card-customer">
+                      <UserRound size={14} />
+                      <span>{customer ? `${customer.firstName} ${customer.surname} · ${customer.mobile}` : 'Customer unavailable'}</span>
+                    </div>
+                    <div className="measurement-tags">
+                      <span>{version.mode}</span>
+                      <span>{version.unit}</span>
+                    </div>
+                  </header>
+                  <div className="mini-fields">
+                    {version.fields.map((field) => (
+                      <div key={field.key}>
+                        <span>{field.label}</span>
+                        <strong>{field.value || '—'} {version.unit === 'Inches' ? 'in' : 'cm'}</strong>
+                      </div>
+                    ))}
+                  </div>
+                  <footer className="history-card-footer">
+                    <button
+                      className="reuse-button"
+                      type="button"
+                      onClick={() => navigate(`/booking?customer=${version.customerId}&measurementVersion=${version.id}`)}
+                      disabled={!customer}
+                    >
+                      <RotateCcw size={15} />
+                      <span>Reuse measurements</span>
+                      <ArrowRight size={15} />
+                    </button>
+                  </footer>
+                </article>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="empty-state">
+            <Search size={28} />
+            <h3>No saved measurement versions</h3>
+            <p>Save measurements from a booking to see version history here.</p>
+          </div>
+        )}
+
+        <div className="measurement-pagination">
+          <span>Page {currentPage} of {totalPages}</span>
+          <div>
+            <button
+              className="secondary"
               disabled={currentPage <= 1}
-              onClick={() => setPage(currentPage - 1)}>
+              onClick={() => setPage(currentPage - 1)}
+            >
               Previous
             </button>
-            <span>{currentPage} / {totalPages}</span>
-            <button className="secondary"
+            <button
+              className="secondary"
               disabled={currentPage >= totalPages}
-              onClick={() => setPage(currentPage + 1)}>
+              onClick={() => setPage(currentPage + 1)}
+            >
               Next
             </button>
           </div>
