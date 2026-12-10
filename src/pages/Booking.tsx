@@ -1,3 +1,4 @@
+import { getGarmentImage } from '../utils/garmentImages'
 import { useGarmentCategories } from '../config/useGarmentCategories'
 import type { GarmentType } from '../types'
 import { useDeferredValue, useMemo, useRef, useState, type FormEvent } from 'react'
@@ -416,7 +417,7 @@ export default function Booking() {
         <section className="booking-section">
           <div className="section-heading"><span>A</span><div><h3>Customer Details</h3><p>Search an existing customer or enter a new record.</p></div></div>
           <div className="customer-search"><Search size={18} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, mobile, customer ID, slip or bill number" />{search && customerResults.length === 0 && <span className="search-empty">No customer found</span>}</div>
-          {search && customerResults.length > 0 && <div className="search-results">{customerResults.map((customer) => <button type="button" key={customer.id} onClick={() => selectCustomer(customer.id)}><div className="initial-avatar">{customer.firstName.charAt(0)}</div><div><strong>{customer.firstName} {customer.surname}</strong><span>Customer #{customer.serialNumber} · {customer.mobile}</span></div></button>)}</div>}
+          {search && customerResults.length > 0 && <div className="search-results">{customerResults.map((customer) => <button type="button" key={customer.id} onClick={() => selectCustomer(customer.id)}><div className="initial-avatar">{customer.firstName.charAt(0)}</div><div><strong>{customer.firstName} {customer.surname}</strong><span>Customer #{customer.serialNumber} Â· {customer.mobile}</span></div></button>)}</div>}
           <div className="form-grid three">
             <label>First Name <b>*</b><input value={resolvedFirstName} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setFirstName(e.target.value) }} placeholder="First name" /></label>
             <label>Surname <b>*</b><input value={resolvedSurname} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setSurname(e.target.value) }} placeholder="Surname" /></label>
@@ -455,7 +456,19 @@ export default function Booking() {
           </><div className="garment-grid">{activeGarments.map((type) => {
             const active = selected.some((item) => item.garmentTypeId === type.id)
             return <button type="button" key={type.id} className={`garment-card ${active ? 'selected' : ''}`} onClick={() => toggleGarment(type.id)}>
-              {active && <span className="garment-check"><Check size={13} /></span>}<GarmentIllustration id={type.id} /><strong>{type.name}</strong><span className="garment-price">₹{type.charge.toLocaleString('en-IN')}</span>
+              {active && <span className="garment-check"><Check size={13} /></span>}<img
+  className="mm-garment-photo"
+  src={getGarmentImage(type.id, type.name)}
+  alt={type.name}
+  loading="lazy"
+  decoding="async"
+  draggable={false}
+  onError={(event) => {
+    if (!event.currentTarget.src.endsWith('/other.webp')) {
+      event.currentTarget.src = '/garments/other.webp'
+    }
+  }}
+/><strong>{type.name}</strong><span className="garment-price">₹{type.charge.toLocaleString('en-IN')}</span>
             </button>
           })}</div>
           {selected.length > 0 && activeGarments.some(type => type.id === selected[selected.length - 1].garmentTypeId) && <button type="button" className="secondary add-garment-button" onClick={() => setSelected([...selected, ({...makeGarment(selected[selected.length - 1].garmentTypeId, activeGarments), unit: settings.measurementUnit})])}><Plus size={16} />Add Another Garment</button>}
@@ -465,7 +478,7 @@ export default function Booking() {
           <div className="section-heading"><span>D</span><div><h3>Garment Measurements</h3><p>Independent measurements for each selected garment.</p></div></div>
           <div className="measurement-list">{selected.map((garment) => (
             <article className="measurement-card" key={garment.id}>
-              <div className="measurement-header"><div className="measurement-title"><GarmentIllustration id={garment.garmentTypeId} /><div><strong>{garment.garmentTypeId === 'other' && garment.customName ? garment.customName : garment.name}</strong><span>{garment.unit} · {garment.mode} measurement</span></div></div><button type="button" className="icon-button" onClick={() => updateGarment(garment.id, { expanded: !garment.expanded })} aria-label={garment.expanded ? 'Collapse garment' : 'Expand garment'}>{garment.expanded ? <ChevronUp /> : <ChevronDown />}</button></div>
+              <div className="measurement-header"><div className="measurement-title"><GarmentIllustration id={garment.garmentTypeId} /><div><strong>{garment.garmentTypeId === 'other' && garment.customName ? garment.customName : garment.name}</strong><span>{garment.unit} Â· {garment.mode} measurement</span></div></div><button type="button" className="icon-button" onClick={() => updateGarment(garment.id, { expanded: !garment.expanded })} aria-label={garment.expanded ? 'Collapse garment' : 'Expand garment'}>{garment.expanded ? <ChevronUp /> : <ChevronDown />}</button></div>
               {garment.expanded && <div className="measurement-body">
                 {garment.garmentTypeId === 'other' && <label className="wide-field">Custom garment name<input value={garment.customName} onChange={(e) => updateGarment(garment.id, { customName: e.target.value })} placeholder="Enter garment name" /></label>}
                 {customerId && <label className="wide-field">Use a saved measurement version<select value={garment.measurementVersionId} onChange={(e) => {
@@ -476,7 +489,7 @@ export default function Booking() {
                     unit: version.unit,
                     fields: version.fields.map((field) => ({ ...field })),
                   } : { measurementVersionId: '' })
-                }}><option value="">Enter a new measurement</option>{measurementVersions.filter((version) => version.customerId === customerId && version.garmentTypeId === garment.garmentTypeId).map((version) => <option key={version.id} value={version.id}>Version {version.versionNumber} · {version.createdAt}</option>)}</select></label>}
+                }}><option value="">Enter a new measurement</option>{measurementVersions.filter((version) => version.customerId === customerId && version.garmentTypeId === garment.garmentTypeId).map((version) => <option key={version.id} value={version.id}>Version {version.versionNumber} Â· {version.createdAt}</option>)}</select></label>}
                 <div className="form-grid four">
                   <label>Quantity<input type="number" min="1" step="1" value={garment.quantity} onChange={(e) => updateGarment(garment.id, { quantity: Number(e.target.value) })} /></label>
                   <label>Measurement Type<select value={garment.mode} onChange={(e) => updateGarment(garment.id, { mode: e.target.value as MeasurementMode })}><option>Normal</option><option>Sample</option></select></label>
@@ -499,12 +512,13 @@ export default function Booking() {
         <section className="booking-section">
           <div className="section-heading"><span>E</span><div><h3>Billing & Payment</h3><p>All amounts are in Indian Rupees.</p></div></div>
           <div className="billing-layout">
-            <div className="order-summary">{selected.map((garment) => <div className="summary-line" key={garment.id}><div><strong>{garment.garmentTypeId === 'other' && garment.customName ? garment.customName : garment.name}</strong><span>Qty {garment.quantity} × ₹{garment.charge.toLocaleString('en-IN')}</span></div><strong>₹{(Math.round((garment.charge + Number.EPSILON) * 100) * garment.quantity / 100).toLocaleString('en-IN')}</strong></div>)}{selected.length === 0 && <div className="empty-inline">No garments selected.</div>}</div>
+            <div className="order-summary">{selected.map((garment) => <div className="summary-line" key={garment.id}><div><strong>{garment.garmentTypeId === 'other' && garment.customName ? garment.customName : garment.name}</strong><span>Qty {garment.quantity} Ã— ₹{garment.charge.toLocaleString('en-IN')}</span></div><strong>₹{(Math.round((garment.charge + Number.EPSILON) * 100) * garment.quantity / 100).toLocaleString('en-IN')}</strong></div>)}{selected.length === 0 && <div className="empty-inline">No garments selected.</div>}</div>
             <div className="payment-summary"><div><span>Subtotal</span><strong>₹{total.toLocaleString('en-IN')}</strong></div><label>Discount<div className="currency-input"><span>₹</span><input type="number" min="0" max={total} step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value === '' ? '' : Math.round(Number(e.target.value) * 100) / 100)} /></div></label><div><span>Total After Discount</span><strong>₹{netTotal.toLocaleString('en-IN')}</strong></div><label>Advance Payment<div className="currency-input"><span>₹</span><input type="number" min="0" max={netTotal} step="0.01" value={advance} onChange={(e) => setAdvance(e.target.value === '' ? '' : Math.round(Number(e.target.value) * 100) / 100)} /></div></label><div><span>Remaining Balance</span><strong>₹{balance.toLocaleString('en-IN')}</strong></div><div><span>Payment Status</span><span className={`status ${paymentStatus === 'Paid' ? 'green' : paymentStatus === 'Partial' ? 'amber' : 'gray'}`}>{paymentStatus}</span></div></div>
           </div>
         </section>
-        <div className="booking-actions"><button type="button" className="secondary" onClick={() => void saveMeasurementDrafts()} disabled={submitting}><Save size={17} />Save Measurements</button><button type="button" className="secondary" onClick={() => setFeedback('Select a new measurement set and save it to create a new historical version.')}><User size={17} />Update Measurements</button><button type="button" className="secondary" onClick={() => navigate('/orders')}>Cancel</button><button type="submit" className="primary" disabled={submitting}><Save size={17} />{submitting ? 'Saving…' : 'Save Complete Order'}</button></div>
+        <div className="booking-actions"><button type="button" className="secondary" onClick={() => void saveMeasurementDrafts()} disabled={submitting}><Save size={17} />Save Measurements</button><button type="button" className="secondary" onClick={() => setFeedback('Select a new measurement set and save it to create a new historical version.')}><User size={17} />Update Measurements</button><button type="button" className="secondary" onClick={() => navigate('/orders')}>Cancel</button><button type="submit" className="primary" disabled={submitting}><Save size={17} />{submitting ? 'Savingâ€¦' : 'Save Complete Order'}</button></div>
       </form>
     </div>
   )
 }
+
