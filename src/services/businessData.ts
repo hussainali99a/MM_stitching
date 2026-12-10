@@ -36,6 +36,7 @@ export interface CustomerUpdate {
 export interface BookingInput extends MeasurementCustomerInput {
   bookingDate: string
   deliveryDate: string
+  manualSlipNumber: string
   trialDate: string | null
   urgent: boolean
   garments: OrderGarment[]
@@ -285,16 +286,25 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
       .order('id', { ascending: true })
       .range(from, to)),
     fetchAllRows((from, to) => supabase.from('bookings')
+      .select('id, slip_number, manual_slip_number, customer_id, created_at, booking_date, delivery_date, trial_date, cutting_date, status, total_amount')
+      .eq('shop_id', shopId)
+      .order('booking_date', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, to)).catch(() => fetchAllRows((from, to) => supabase.from('bookings')
       .select('id, slip_number, customer_id, created_at, booking_date, delivery_date, trial_date, cutting_date, status, total_amount')
       .eq('shop_id', shopId)
       .order('booking_date', { ascending: false })
       .order('id', { ascending: true })
-      .range(from, to)),
+      .range(from, to))),
     fetchAllRows((from, to) => supabase.from('booking_items')
+      .select('id, booking_id, garment_type_id, garment_name, quantity, unit_price, measurement_mode, measurement_unit, fitting, instructions, button_option, cutting_status, cutting_scheduled')
+      .eq('shop_id', shopId)
+      .order('id', { ascending: true })
+      .range(from, to)).catch(() => fetchAllRows((from, to) => supabase.from('booking_items')
       .select('id, booking_id, garment_type_id, garment_name, quantity, unit_price, measurement_mode, measurement_unit, fitting, instructions, button_option, cutting_status')
       .eq('shop_id', shopId)
       .order('id', { ascending: true })
-      .range(from, to)),
+      .range(from, to))),
     fetchAllRows((from, to) => supabase.from('booking_measurement_snapshots')
       .select('booking_item_id, measurement_version_id, snapshot')
       .eq('shop_id', shopId)
@@ -381,6 +391,7 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
       embroidery: details.embroidery === true,
       customizationNotes: typeof details.notes === 'string' ? details.notes : '',
       cuttingStatus: enumValue(item.cutting_status, ['Pending', 'Completed'] as const, 'cutting status'),
+      cuttingScheduled: (item as { cutting_scheduled?: boolean }).cutting_scheduled !== false,
       measurementVersionId: snapshot?.measurement_version_id ?? '',
     }
     const bookingItems = itemsByBooking.get(item.booking_id) ?? []
@@ -420,7 +431,9 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
     return {
       id: booking.id,
       invoiceId: invoice?.id ?? '',
-      slipNumber: `MM-${booking.slip_number}`,
+      manualSlipNumber: (booking as { manual_slip_number?: string | null }).manual_slip_number ?? '',
+      slipNumber: (booking as { manual_slip_number?: string | null }).manual_slip_number?.trim()
+        || `MM-${booking.slip_number}`,
       billBookNumber: invoice ? String(invoice.bill_book_number) : '',
       customerId: booking.customer_id,
       createdAt: booking.created_at,
@@ -506,7 +519,7 @@ export async function updateCustomer(shopId: string, customerId: string, changes
 }
 
 export async function createBooking(shopId: string, input: BookingInput): Promise<string> {
-  const { data, error } = await getSupabaseClient().rpc('create_booking_with_customer', {
+  const params = {
     p_shop_id: shopId,
     p_customer_id: input.customerId || null,
     p_first_name: input.firstName,
@@ -515,6 +528,7 @@ export async function createBooking(shopId: string, input: BookingInput): Promis
     p_address: input.address ?? null,
     p_booking_date: input.bookingDate,
     p_delivery_date: input.deliveryDate,
+    p_manual_slip_number: input.manualSlipNumber.trim() || null,
     p_trial_date: input.trialDate || null,
     p_is_urgent: input.urgent,
     p_items: input.garments.map((garment) => {
@@ -543,7 +557,14 @@ export async function createBooking(shopId: string, input: BookingInput): Promis
     p_discount_amount: input.discount,
     p_advance_amount: input.advance,
     p_idempotency_key: input.idempotencyKey,
-  })
+  }
+  let response = await getSupabaseClient().rpc('create_booking_with_customer', params as never)
+  if (response.error && /could not find the function|function .* does not exist|schema cache/i.test(response.error.message)) {
+    const legacyParams = { ...params } as Record<string, unknown>
+    delete legacyParams.p_manual_slip_number
+    response = await getSupabaseClient().rpc('create_booking_with_customer', legacyParams as never)
+  }
+  const { data, error } = response
   throwOnError(error)
   const booking = data?.[0]
   if (!booking) throw new Error('Booking was not returned by the database.')
@@ -615,6 +636,47 @@ export async function updateBooking(
     .single()
   throwOnError(result.error)
   if (!result.data) throw new Error('Booking update did not affect a record.')
+}
+
+export async function updateCuttingSchedule(
+  shopId: string,
+  bookingId: string,
+  scheduled: boolean,
+  cuttingDate: string,
+): Promise<void> {
+  const rpcResult = await getSupabaseClient().rpc('update_cutting_schedule' as never, {
+    p_shop_id: shopId,
+    p_booking_id: bookingId,
+    p_scheduled: scheduled,
+    p_cutting_date: cuttingDate,
+  } as never)
+
+  if (!rpcResult.error) return
+  if (!/could not find the function|function .* does not exist|schema cache/i.test(rpcResult.error.message)) {
+    if (rpcResult.error.code === '42501') {
+      throw new Error('Cutting schedule access was denied. Apply the database migration and verify this account has an active shop membership.')
+    }
+    throwOnError(rpcResult.error)
+  }
+
+  const bookingResult = await getSupabaseClient()
+    .from('bookings')
+    .update({ cutting_date: cuttingDate })
+    .eq('shop_id', shopId)
+    .eq('id', bookingId)
+    .select('id')
+    .single()
+  throwOnError(bookingResult.error)
+
+  const itemsResult = await getSupabaseClient()
+    .from('booking_items')
+    .update({ cutting_scheduled: scheduled })
+    .eq('shop_id', shopId)
+    .eq('booking_id', bookingId)
+  if (itemsResult.error?.code === '42703') {
+    throw new Error('The cutting schedule migration has not been applied. Ask the administrator to deploy it.')
+  }
+  throwOnError(itemsResult.error)
 }
 
 export async function updateCuttingStatus(

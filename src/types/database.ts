@@ -62,6 +62,7 @@ export type Database = {
           button_option: string | null
           created_at: string
           cutting_status: string
+          cutting_scheduled: boolean
           fitting: string
           garment_category_id: string | null
           garment_name: string
@@ -82,6 +83,7 @@ export type Database = {
           button_option?: string | null
           created_at?: string
           cutting_status?: string
+          cutting_scheduled?: boolean
           fitting: string
           garment_category_id?: string | null
           garment_name: string
@@ -101,6 +103,7 @@ export type Database = {
           button_option?: string | null
           created_at?: string
           cutting_status?: string
+          cutting_scheduled?: boolean
           fitting?: string
           garment_category_id?: string | null
           garment_name?: string
@@ -200,6 +203,7 @@ export type Database = {
           id: string
           idempotency_key: string
           is_urgent: boolean
+          manual_slip_number: string | null
           notes: string | null
           shop_id: string
           slip_number: number
@@ -219,6 +223,7 @@ export type Database = {
           id?: string
           idempotency_key: string
           is_urgent?: boolean
+          manual_slip_number?: string | null
           notes?: string | null
           shop_id: string
           slip_number: number
@@ -237,6 +242,7 @@ export type Database = {
           id?: string
           idempotency_key?: string
           is_urgent?: boolean
+          manual_slip_number?: string | null
           notes?: string | null
           shop_id?: string
           slip_number?: number

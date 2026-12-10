@@ -47,6 +47,7 @@ export interface OrderGarment {
   embroidery: boolean
   customizationNotes: string
   cuttingStatus: CuttingStatus
+  cuttingScheduled: boolean
   measurementVersionId: string
 }
 
@@ -71,6 +72,7 @@ export interface Order {
   id: string
   invoiceId: string
   slipNumber: string
+  manualSlipNumber?: string
   billBookNumber: string
   customerId: string
   createdAt: string

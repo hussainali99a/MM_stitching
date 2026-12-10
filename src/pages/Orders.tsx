@@ -2,9 +2,10 @@ import { createWhatsAppReceipt, createWhatsAppUrl } from '../utils/whatsapp'
 import { getSupabaseClient } from '../lib/supabase'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Search, Eye, MessageCircle, CalendarDays, IndianRupee, Printer, X } from 'lucide-react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { useApp } from '../context/appContext'
-import { formatDate, formatDateTime, kolkataToday } from '../utils/dates'
+import { cuttingDateForDelivery, formatDate, formatDateTime, kolkataToday } from '../utils/dates'
+import { showToast } from '../utils/toast'
 import type { OrderStatus } from '../types'
 
 function createdAtLabel(timestamp: string, bookingDate: string): string {
@@ -33,9 +34,10 @@ function createdAtLabel(timestamp: string, bookingDate: string): string {
 
 export default function Orders() {
   const { customers, orders, settings, shopId, refreshVersion, updateOrder, recordPayment } = useApp()
+  const location = useLocation()
   const [params] = useSearchParams()
   const [query, setQuery] = useState(params.get('slip') || '')
-  const [status, setStatus] = useState('All')
+  const [status, setStatus] = useState('Active')
   const [deliveryDate, setDeliveryDate] = useState('')
   const [preview, setPreview] = useState('')
   const [whatsappOrderId, setWhatsappOrderId] = useState('')
@@ -48,6 +50,11 @@ export default function Orders() {
   const [paymentError, setPaymentError] = useState('')
   const [savingPayment, setSavingPayment] = useState(false)
   const [receiptOrderId, setReceiptOrderId] = useState('')
+  const [bookingSuccess, setBookingSuccess] = useState(
+    typeof (location.state as { bookingSuccess?: unknown } | null)?.bookingSuccess === 'string'
+      ? (location.state as { bookingSuccess: string }).bookingSuccess
+      : ''
+  )
   const paymentIdempotencyKey = useRef<string | null>(null)
   const customersById = useMemo(
     () => new Map(customers.map(customer => [customer.id, customer])),
@@ -60,13 +67,16 @@ export default function Orders() {
     try {
       await updateOrder(orderId, patch)
       setOrderSaveStates(current => ({ ...current, [orderId]: 'saved' }))
+      showToast('Order updated successfully.')
     } catch (error) {
       setOrderSaveStates(current => {
         const next = { ...current }
         delete next[orderId]
         return next
       })
-      setSaveError(error instanceof Error ? error.message : 'Order update failed.')
+      const message = error instanceof Error ? error.message : 'Order update failed.'
+      setSaveError(message)
+      showToast(message, 'error')
     }
   }
 
@@ -108,7 +118,9 @@ export default function Orders() {
     if (!paymentOrder || !paymentOrder.invoiceId) return
     const amount = typeof paymentAmount === 'number' ? Math.round(paymentAmount * 100) / 100 : 0
     if (!Number.isFinite(amount) || amount <= 0 || amount > paymentOrder.payment.balance) {
-      setPaymentError('Enter an amount above ₹0 and no greater than the outstanding balance.')
+      const message = 'Enter an amount above ₹0 and no greater than the outstanding balance.'
+      setPaymentError(message)
+      showToast(message, 'error')
       return
     }
     setSavingPayment(true)
@@ -124,8 +136,11 @@ export default function Orders() {
       )
       setPaymentOrderId('')
       paymentIdempotencyKey.current = null
+      showToast('Payment recorded successfully.')
     } catch (error) {
-      setPaymentError(error instanceof Error ? error.message : 'Payment could not be recorded.')
+      const message = error instanceof Error ? error.message : 'Payment could not be recorded.'
+      setPaymentError(message)
+      showToast(message, 'error')
     } finally {
       setSavingPayment(false)
     }
@@ -152,8 +167,8 @@ export default function Orders() {
     () => orderIds.flatMap(id => {
       const order = ordersById.get(id)
       return order ? [order] : []
-    }),
-    [orderIds, ordersById]
+    }).filter(order => status !== 'Active' || !['Delivered', 'Cancelled'].includes(order.status)),
+    [orderIds, ordersById, status]
   )
 
   useEffect(() => {
@@ -174,7 +189,7 @@ export default function Orders() {
           .rpc('search_orders_page' as never, {
             p_shop_id: shopId,
             p_search: query.trim(),
-            p_status: status,
+            p_status: status === 'Active' ? 'All' : status,
             p_delivery_date: deliveryDate || null,
             p_limit: PAGE_SIZE,
             p_offset: (page - 1) * PAGE_SIZE,
@@ -220,16 +235,28 @@ export default function Orders() {
     }
   }, [shopId, query, status, deliveryDate, page, orders, refreshVersion])
 
+  useEffect(() => {
+    if (!bookingSuccess) return
+    const timer = window.setTimeout(() => setBookingSuccess(''), 5000)
+    return () => window.clearTimeout(timer)
+  }, [bookingSuccess])
+
 
   return (
     <div className="page">
+      {bookingSuccess && (
+        <div className="app-toast app-toast-success" role="status" aria-live="polite">
+          <span>{bookingSuccess}</span>
+          <button type="button" onClick={() => setBookingSuccess('')} aria-label="Close notification">×</button>
+        </div>
+      )}
       <div className="page-heading"><div><span className="eyebrow">Order register</span><h2>Orders</h2></div></div>
       <section className="panel">
         {saveError && <div className="alert error" role="alert">{saveError}</div>}
-        <div className="filter-row"><div className="search-box"><Search size={18} /><input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} placeholder="Customer, mobile, slip or bill number" /></div><select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}><option>All</option>{['Pending','In Progress','Ready','Delivered','Cancelled'].map((item) => <option key={item}>{item}</option>)}</select><div className="date-filter"><CalendarDays size={17} /><input type="date" value={deliveryDate} onChange={(e) => { setDeliveryDate(e.target.value); setPage(1) }} /></div></div>
+        <div className="filter-row"><div className="search-box"><Search size={18} /><input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} placeholder="Customer, mobile, slip or bill number" /></div><select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}><option value="Active">Active Orders</option><option value="Delivered">Delivered Orders</option><option value="Cancelled">Cancelled Orders</option><option value="All">All Orders</option>{['Pending','In Progress','Ready'].map((item) => <option key={item}>{item}</option>)}</select><div className="date-filter"><CalendarDays size={17} /><input type="date" value={deliveryDate} onChange={(e) => { setDeliveryDate(e.target.value); setPage(1) }} /></div></div>
         <div className="table-wrap"><table><thead><tr><th>Slip / Bill</th><th>Customer</th><th>Garments</th><th>Booking / Created</th><th>Trial</th><th>Delivery</th><th>Status</th><th>Total / Balance</th><th>Actions</th></tr></thead><tbody>{visibleRows.map((order) => {
           const customer = customersById.get(order.customerId)!
-          return <tr key={order.id}><td><strong>{order.slipNumber}</strong><span className="cell-sub">Bill {order.billBookNumber || '—'}</span></td><td><strong>{customer?.firstName} {customer?.surname}</strong><span className="cell-sub">{customer?.mobile}</span></td><td>{order.garments.map((garment) => garment.name).join(', ')}</td><td><strong>{formatDate(order.bookingDate)}</strong><span className="cell-sub">{createdAtLabel(order.createdAt, order.bookingDate)}</span></td><td><input className="table-date" type="date" value={order.trialDate ?? ''} onChange={(e) => void saveOrder(order.id, { trialDate: e.target.value || null })} /></td><td><input className="table-date" type="date" value={order.deliveryDate} onChange={(e) => { const next = e.target.value; if (!next || next < order.bookingDate || (order.trialDate && next < order.trialDate)) { setSaveError('Enter a valid delivery date.'); return } const date = new Date(`${next}T00:00:00Z`); date.setUTCDate(date.getUTCDate() - settings.defaultCuttingDays); void saveOrder(order.id, { deliveryDate: next, cuttingDate: date.toISOString().slice(0, 10) }) }} /></td><td><div className="order-status-control"><select className={`status-select status-${order.status === 'In Progress' ? 'in-progress' : order.status.toLowerCase()}`} value={order.status} disabled={orderSaveStates[order.id] === 'saving'} onChange={(e) => void saveOrder(order.id, { status: e.target.value as OrderStatus })}>{['Pending','In Progress','Ready','Delivered','Cancelled'].map((item) => <option key={item}>{item}</option>)}</select>{orderSaveStates[order.id] && <span className={`order-save-state ${orderSaveStates[order.id]}`} role="status">{orderSaveStates[order.id] === 'saving' ? 'Saving…' : 'Saved'}</span>}</div></td><td><strong>₹{order.payment.total.toLocaleString('en-IN')}</strong><span className="cell-sub">Due ₹{order.payment.balance.toLocaleString('en-IN')}</span></td><td><div className="action-buttons"><button className="icon-button" title="View details" onClick={() => setPreview(`${order.slipNumber} · Bill ${order.billBookNumber}\n${customer?.firstName} ${customer?.surname}\n${order.garments.map((g) => `${g.name}: ${g.quantity} × ₹${g.charge}, ${g.fitting}, ${g.instructions || 'No special instructions'}\nMeasurements: ${g.fields.map((f) => `${f.label} ${f.value}${g.unit === 'Inches' ? ' in' : ' cm'}`).join(', ')}`).join('\n')}\nTotal ₹${order.payment.total}, Discount ₹${order.payment.discount}, Advance ₹${order.payment.advance}, Balance ₹${order.payment.balance}\nPayment history:\n${order.payment.history.map((payment) => `${payment.method} ₹${payment.amount} ${payment.reference}`).join('\n')}`)}><Eye size={16} /></button><button
+          return <tr key={order.id}><td><strong>{order.slipNumber}</strong><span className="cell-sub">Bill {order.billBookNumber || '—'}</span></td><td><strong>{customer?.firstName} {customer?.surname}</strong><span className="cell-sub">{customer?.mobile}</span></td><td>{order.garments.map((garment) => garment.name).join(', ')}</td><td><strong>{formatDate(order.bookingDate)}</strong><span className="cell-sub">{createdAtLabel(order.createdAt, order.bookingDate)}</span></td><td><input className="table-date" type="date" value={order.trialDate ?? ''} onChange={(e) => void saveOrder(order.id, { trialDate: e.target.value || null })} /></td><td><input className="table-date" type="date" value={order.deliveryDate} onChange={(e) => { const next = e.target.value; if (!next || next < order.bookingDate || (order.trialDate && next < order.trialDate)) { setSaveError('Enter a valid delivery date.'); return } const cuttingDate = cuttingDateForDelivery(next, settings.defaultCuttingDays); void saveOrder(order.id, { deliveryDate: next, cuttingDate }) }} /></td><td><div className="order-status-control"><select className={`status-select status-${order.status === 'In Progress' ? 'in-progress' : order.status.toLowerCase()}`} value={order.status} disabled={orderSaveStates[order.id] === 'saving'} onChange={(e) => void saveOrder(order.id, { status: e.target.value as OrderStatus })}>{['Pending','In Progress','Ready','Delivered','Cancelled'].map((item) => <option key={item}>{item}</option>)}</select>{orderSaveStates[order.id] && <span className={`order-save-state ${orderSaveStates[order.id]}`} role="status">{orderSaveStates[order.id] === 'saving' ? 'Saving…' : 'Saved'}</span>}</div></td><td><strong>₹{order.payment.total.toLocaleString('en-IN')}</strong><span className="cell-sub">Due ₹{order.payment.balance.toLocaleString('en-IN')}</span></td><td><div className="action-buttons"><button className="icon-button" title="View details" onClick={() => setPreview(`${order.slipNumber} · Bill ${order.billBookNumber}\n${customer?.firstName} ${customer?.surname}\n${order.garments.map((g) => `${g.name}: ${g.quantity} × ₹${g.charge}, ${g.fitting}, ${g.instructions || 'No special instructions'}\nMeasurements: ${g.fields.map((f) => `${f.label} ${f.value}${g.unit === 'Inches' ? ' in' : ' cm'}`).join(', ')}`).join('\n')}\nTotal ₹${order.payment.total}, Discount ₹${order.payment.discount}, Advance ₹${order.payment.advance}, Balance ₹${order.payment.balance}\nPayment history:\n${order.payment.history.map((payment) => `${payment.method} ₹${payment.amount} ${payment.reference}`).join('\n')}`)}><Eye size={16} /></button><button
   className="icon-button"
   title="Send receipt via WhatsApp"
   aria-label="Send receipt via WhatsApp"

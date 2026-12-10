@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { addDays } from '../src/utils/dates.ts'
+import { addDays, cuttingDateForDelivery } from '../src/utils/dates.ts'
 import { calculateBalance, calculateSubtotal } from '../src/utils/money.ts'
 
 test('delivery dates add calendar days across month, year and leap-day boundaries', () => {
   assert.equal(addDays('2026-12-20', 15), '2027-01-04')
   assert.equal(addDays('2028-02-20', 15), '2028-03-06')
+})
+
+test('cutting dates are calculated three calendar days before delivery', () => {
+  assert.equal(cuttingDateForDelivery('2026-12-20'), '2026-12-17')
+  assert.equal(cuttingDateForDelivery('2027-01-02'), '2026-12-30')
 })
 
 test('order totals use rounded currency cents and garment quantities', () => {

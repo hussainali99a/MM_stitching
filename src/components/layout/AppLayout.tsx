@@ -175,6 +175,7 @@ export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
   const [refreshing, setRefreshing] = useState(false)
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
 
   const location = useLocation()
   const navigate = useNavigate()
@@ -196,6 +197,26 @@ export default function AppLayout() {
   useEffect(() => {
     setMobileOpen(false)
   }, [location.pathname])
+
+  useEffect(() => {
+    function handleToast(event: Event) {
+      const detail = (event as CustomEvent<{ message: string; type?: 'success' | 'error' }>).detail
+      if (!detail?.message) return
+      setToast({
+        message: detail.message,
+        type: detail.type === 'error' ? 'error' : 'success',
+      })
+    }
+
+    window.addEventListener('mm-stitching-toast', handleToast)
+    return () => window.removeEventListener('mm-stitching-toast', handleToast)
+  }, [])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(null), 5000)
+    return () => window.clearTimeout(timer)
+  }, [toast])
 
   // Prevent background scrolling while the mobile drawer is open.
   useEffect(() => {
@@ -397,6 +418,18 @@ export default function AppLayout() {
             <Menu size={22} />
           </button>
 
+          {location.key !== 'default' && (
+            <button
+              type="button"
+              className="topbar-back"
+              onClick={() => navigate(-1)}
+              aria-label="Go to previous page"
+              title="Previous page"
+            >
+              <ChevronLeft size={20} />
+            </button>
+          )}
+
           <h1>{title}</h1>
 
           <div className="profile">
@@ -444,6 +477,17 @@ export default function AppLayout() {
         {logoutError && (
           <div className="alert error" role="alert">
             {logoutError}
+          </div>
+        )}
+
+        {toast && (
+          <div
+            className={`app-toast app-toast-${toast.type}`}
+            role={toast.type === 'error' ? 'alert' : 'status'}
+            aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
+          >
+            <span>{toast.message}</span>
+            <button type="button" onClick={() => setToast(null)} aria-label="Close notification">×</button>
           </div>
         )}
 

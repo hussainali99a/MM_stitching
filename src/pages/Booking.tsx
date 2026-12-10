@@ -8,6 +8,7 @@ import DatePicker from '../components/DatePicker'
 import { GARMENTS } from '../config/garments'
 import { addDays, kolkataToday } from '../utils/dates'
 import { calculateBalance } from '../utils/money'
+import { showToast } from '../utils/toast'
 import type { Fitting, MeasurementField, MeasurementMode, MeasurementUnit, MeasurementVersion, OrderGarment } from '../types'
 
 interface DraftGarment {
@@ -26,6 +27,7 @@ interface DraftGarment {
   embroidery: boolean
   customizationNotes: string
   cuttingStatus: 'Pending' | 'Completed'
+  cuttingScheduled: boolean
   measurementVersionId: string
   expanded: boolean
   customName: string
@@ -50,6 +52,7 @@ function makeGarment(typeId: string, categories: GarmentType[]): DraftGarment {
     customizationNotes: '',
     buttonOption: type.id === 'kurta' ? 'Normal Button' : type.id === 'pathani' ? 'Normal Button' : undefined,
     cuttingStatus: 'Pending',
+    cuttingScheduled: true,
     measurementVersionId: '',
     expanded: true,
     customName: '',
@@ -74,6 +77,7 @@ function makeDraftFromVersion(version: MeasurementVersion): DraftGarment {
     embroidery: false,
     customizationNotes: '',
     cuttingStatus: 'Pending',
+    cuttingScheduled: true,
     measurementVersionId: version.id,
     expanded: true,
     customName: '',
@@ -97,6 +101,7 @@ function reuseGarment(garment: OrderGarment): DraftGarment {
     embroidery: garment.embroidery,
     customizationNotes: garment.customizationNotes,
     cuttingStatus: 'Pending',
+    cuttingScheduled: garment.cuttingScheduled,
     measurementVersionId: garment.measurementVersionId,
     expanded: true,
     customName: garment.garmentTypeId === 'other' ? garment.name : '',
@@ -167,6 +172,7 @@ export default function Booking() {
   const [search, setSearch] = useState('')
   const [bookingDate, setBookingDate] = useState(initialToday)
   const [deliveryDate, setDeliveryDate] = useState(addDays(initialToday, settings.defaultDeliveryDays))
+  const [manualSlipNumber, setManualSlipNumber] = useState('')
   const [selected, setSelected] = useState<DraftGarment[]>(() => {
     const savedVersion = measurementVersions.find((version) => (
       version.id === params.get('measurementVersion') && version.customerId === customerId
@@ -292,9 +298,12 @@ export default function Booking() {
         ...garment,
         measurementVersionId: savedIds[index],
       })))
-      setFeedback('Measurement versions saved. Earlier versions are preserved.')
+      showToast('Measurement versions saved successfully. Earlier versions are preserved.')
+      navigate('/measurements')
     } catch (saveError) {
-      setErrors([saveError instanceof Error ? saveError.message : 'Measurements could not be saved.'])
+      const message = saveError instanceof Error ? saveError.message : 'Measurements could not be saved.'
+      setErrors([message])
+      showToast(message, 'error')
     } finally {
       setSubmitting(false)
     }
@@ -307,6 +316,15 @@ export default function Booking() {
     if (!resolvedFirstName.trim()) issues.push('First name is required.')
     if (!resolvedSurname.trim()) issues.push('Surname is required.')
     if (!/^([6-9]\d{9})$/.test(resolvedMobile)) issues.push('Enter a valid 10-digit Indian mobile number.')
+    if (!resolvedCustomerId && customers.some((customer) => customer.mobile === resolvedMobile)) {
+      issues.push('This mobile number is already registered. Select the existing customer instead.')
+    }
+    if (manualSlipNumber.trim()) {
+      if (manualSlipNumber.trim().length > 40) issues.push('Order slip number must be 40 characters or fewer.')
+      if (orders.some((order) => order.manualSlipNumber?.trim() === manualSlipNumber.trim())) {
+        issues.push('This order slip number is already used. Enter a different slip number.')
+      }
+    }
     if (!bookingDate) issues.push('Booking date is required.')
     if (!deliveryDate) issues.push('Delivery date is required.')
     if (deliveryDate && bookingDate && deliveryDate < bookingDate)
@@ -339,6 +357,7 @@ export default function Booking() {
       embroidery: item.embroidery,
       customizationNotes: item.customizationNotes,
       cuttingStatus: 'Pending',
+      cuttingScheduled: true,
       measurementVersionId: item.measurementVersionId,
     }))
 
@@ -348,7 +367,7 @@ export default function Booking() {
     try {
       const fingerprint = JSON.stringify({
         customerId: resolvedCustomerId, firstName: resolvedFirstName, surname: resolvedSurname,
-        mobile: resolvedMobile, address: resolvedAddress, bookingDate, deliveryDate,
+        mobile: resolvedMobile, address: resolvedAddress, bookingDate, deliveryDate, manualSlipNumber,
         garments: orderGarments, discount: discountNumber, advance: advanceNumber,
       })
       if (idempotencyKey.current === null || idempotencyFingerprint.current !== fingerprint) {
@@ -365,6 +384,7 @@ export default function Booking() {
         address: resolvedAddress,
         bookingDate,
         deliveryDate,
+        manualSlipNumber: manualSlipNumber.trim(),
         trialDate: null,
         urgent: false,
         garments: orderGarments,
@@ -374,7 +394,10 @@ export default function Booking() {
       })
       idempotencyKey.current = null
       idempotencyFingerprint.current = ''
-      setFeedback(`Order ${slipNumber} saved successfully.`)
+      navigate('/orders', {
+        replace: true,
+        state: { bookingSuccess: `Order ${slipNumber} booked successfully.` },
+      })
     } catch (saveError) {
       submissionLock.current = false
       setErrors([saveError instanceof Error ? saveError.message : 'Order could not be saved.'])
@@ -405,7 +428,7 @@ export default function Booking() {
         <section className="booking-section">
           <div className="section-heading"><span>B</span><div><h3>Booking Details</h3><p>Enter the booking and delivery dates.</p></div></div>
           <div className="form-grid three">
-            <label>Order Slip Number<input value="Assigned when saved" readOnly /></label>
+            <label>Order Slip Number<input value={manualSlipNumber} onChange={(event) => setManualSlipNumber(event.target.value)} placeholder="018765 (optional)" maxLength={40} /><span className="field-hint">For old register records only. Leave blank for a new automatic slip.</span></label>
             <DatePicker
               label="Booking Date"
               value={bookingDate}

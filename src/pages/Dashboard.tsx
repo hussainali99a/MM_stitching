@@ -8,6 +8,12 @@ export default function Dashboard() {
   const { customers, orders } = useApp()
   const navigate = useNavigate()
   const [clockNow, setClockNow] = useState(() => new Date())
+  const [upcomingFrom, setUpcomingFrom] = useState(() => (
+    window.localStorage.getItem('mm-upcoming-from') || kolkataToday()
+  ))
+  const [upcomingDays, setUpcomingDays] = useState(() => (
+    Math.max(1, Number(window.localStorage.getItem('mm-upcoming-days') || '7'))
+  ))
   const today = kolkataToday()
   const clockTime = new Intl.DateTimeFormat('en-IN', {
     timeZone: 'Asia/Kolkata',
@@ -21,6 +27,12 @@ export default function Dashboard() {
     const timer = window.setInterval(() => setClockNow(new Date()), 1000)
     return () => window.clearInterval(timer)
   }, [])
+  useEffect(() => {
+    window.localStorage.setItem('mm-upcoming-from', upcomingFrom)
+  }, [upcomingFrom])
+  useEffect(() => {
+    window.localStorage.setItem('mm-upcoming-days', String(upcomingDays))
+  }, [upcomingDays])
   const active = orders.filter((order) => !['Delivered', 'Cancelled'].includes(order.status))
   const pending = orders.filter((order) => order.status === 'Pending')
   const delivered = orders
@@ -28,7 +40,9 @@ export default function Dashboard() {
     .sort((a, b) => b.bookingDate.localeCompare(a.bookingDate))
   const todayDeliveries = orders.filter((order) => order.deliveryDate === today && !['Cancelled', 'Delivered'].includes(order.status))
   const overdueDeliveries = orders.filter((order) => order.deliveryDate < today && !['Delivered', 'Cancelled'].includes(order.status))
-  const allTasks = active.flatMap((order) => order.garments.map((garment) => ({ order, garment })))
+  const allTasks = active.flatMap((order) => order.garments
+    .filter((garment) => garment.cuttingScheduled !== false)
+    .map((garment) => ({ order, garment })))
   const todayCutting = allTasks.filter(({ order, garment }) => order.cuttingDate === today && garment.cuttingStatus === 'Pending')
   const overdueCutting = allTasks.filter(({ order, garment }) => order.cuttingDate < today && garment.cuttingStatus === 'Pending' && order.status !== 'Cancelled')
   const ready = orders.filter((order) => order.status === 'Ready')
@@ -111,10 +125,24 @@ export default function Dashboard() {
         </section>
 
         <section className="panel">
-          <div className="panel-header"><div><span className="eyebrow">Next 7 days</span><h3>Upcoming Deliveries</h3></div></div>
-          {orders.filter((order) => order.deliveryDate >= today && order.deliveryDate <= addDays(today, 7) && !['Cancelled', 'Delivered'].includes(order.status)).slice(0, 4).map((order) => (
+          <div className="panel-header upcoming-header">
+            <div><span className="eyebrow">Custom date range</span><h3>Upcoming Deliveries</h3></div>
+            <div className="upcoming-controls">
+              <input type="date" aria-label="Upcoming delivery start date" value={upcomingFrom} onChange={(event) => setUpcomingFrom(event.target.value)} />
+              <select aria-label="Upcoming delivery range" value={upcomingDays} onChange={(event) => setUpcomingDays(Number(event.target.value))}>
+                <option value={7}>Next 7 days</option>
+                <option value={14}>Next 14 days</option>
+                <option value={30}>Next 30 days</option>
+                <option value={60}>Next 60 days</option>
+              </select>
+            </div>
+          </div>
+          {orders.filter((order) => order.deliveryDate >= upcomingFrom && order.deliveryDate <= addDays(upcomingFrom, upcomingDays) && !['Cancelled', 'Delivered'].includes(order.status)).slice(0, 8).map((order) => (
             <div className="list-row" key={order.id}><div className="date-box"><strong>{order.deliveryDate.slice(-2)}</strong><span>{formatDate(order.deliveryDate).split(' ')[1]}</span></div><div className="list-main"><strong>{customerName(order.customerId)}</strong><span>{order.slipNumber}</span></div></div>
           ))}
+          {!orders.some((order) => order.deliveryDate >= upcomingFrom && order.deliveryDate <= addDays(upcomingFrom, upcomingDays) && !['Cancelled', 'Delivered'].includes(order.status)) && (
+            <div className="empty-inline">No upcoming deliveries in this date range.</div>
+          )}
         </section>
 
         <section className="panel">

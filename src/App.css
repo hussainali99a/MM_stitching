@@ -346,3 +346,154 @@
 }
 
 /* END MM RECEIPT BRANDING */
+
+/* Shop-friendly readability and navigation */
+body,
+button,
+input,
+textarea,
+select {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.nav-item,
+.primary,
+.secondary,
+.text-button,
+.status,
+.option,
+.form-grid label,
+.wide-field,
+.booking-section label,
+th,
+td,
+.summary-card span,
+.section-heading p,
+.cell-sub {
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.page-heading h2,
+.profile-header h2 {
+  font-size: 28px;
+  font-weight: 850;
+}
+
+.topbar h1 {
+  font-size: 23px;
+  font-weight: 850;
+}
+
+.topbar-back {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border: 1px solid #ddd8cc;
+  border-radius: 7px;
+  background: #fff;
+  color: #344154;
+  display: inline-grid;
+  place-items: center;
+}
+
+.field-hint {
+  display: block;
+  color: #697386;
+  font-size: 12px;
+  font-weight: 650;
+  margin-top: 2px;
+}
+
+.app-toast {
+  position: fixed;
+  top: 84px;
+  right: 24px;
+  z-index: 200;
+  min-width: 280px;
+  max-width: calc(100vw - 48px);
+  min-height: 56px;
+  border-radius: 10px;
+  padding: 12px 12px 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 10px 30px rgba(20, 30, 45, 0.18);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.app-toast-success {
+  background: #e7f2eb;
+  color: #285d40;
+  border: 1px solid #a9ccb7;
+}
+
+.app-toast-error {
+  background: #fdebea;
+  color: #9e403b;
+  border: 1px solid #f1cbc8;
+}
+
+.app-toast button {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.cutting-add-row {
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.cutting-add-row select {
+  height: 40px;
+  min-width: 260px;
+  border: 1px solid #ddd8cc;
+  border-radius: 7px;
+  background: white;
+  padding: 0 9px;
+}
+
+.upcoming-header {
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.upcoming-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.upcoming-controls input,
+.upcoming-controls select {
+  height: 38px;
+  border: 1px solid #ddd8cc;
+  border-radius: 7px;
+  background: white;
+  padding: 0 8px;
+}
+
+@media (max-width: 560px) {
+  .topbar-back {
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+  }
+
+  .app-toast {
+    top: 72px;
+    left: 12px;
+    right: 12px;
+    max-width: none;
+  }
+}

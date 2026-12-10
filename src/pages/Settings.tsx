@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Save, UserPlus } from 'lucide-react'
 import { useApp } from '../context/appContext'
 import { inviteMember } from '../services/businessData'
+import { showToast } from '../utils/toast'
 
 export default function Settings() {
   const { settings, setSettings, saveShopSettings, shopRole } = useApp()
@@ -22,8 +23,11 @@ export default function Settings() {
     try {
       await saveShopSettings(settings)
       setSaved(true)
+      showToast('Shop settings saved successfully.')
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Settings could not be saved.')
+      const message = saveError instanceof Error ? saveError.message : 'Settings could not be saved.'
+      setError(message)
+      showToast(message, 'error')
     } finally {
       setSaving(false)
     }
