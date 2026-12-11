@@ -408,7 +408,7 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
     serialNumber: customer.serial_number,
     firstName: customer.first_name,
     surname: customer.surname,
-    mobile: customer.mobile,
+    mobile: customer.mobile ?? '',
     address: customer.address ?? undefined,
   }))
 
@@ -511,7 +511,7 @@ export async function updateCustomer(shopId: string, customerId: string, changes
     .update({
       first_name: changes.firstName.trim(),
       surname: changes.surname.trim(),
-      mobile: changes.mobile.trim(),
+      mobile: changes.mobile.replace(/\D/g, '').slice(0, 10) || null,
       address: changes.address.trim() || null,
     })
     .eq('shop_id', shopId)

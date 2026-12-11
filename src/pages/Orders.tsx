@@ -168,7 +168,10 @@ export default function Orders() {
     () => orderIds.flatMap(id => {
       const order = ordersById.get(id)
       return order ? [order] : []
-    }).filter(order => status !== 'Active' || !['Delivered', 'Cancelled'].includes(order.status)),
+    }).filter(order => status !== 'Active' || (
+      order.status !== 'Cancelled' &&
+      (order.status !== 'Delivered' || order.payment.balance > 0)
+    )),
     [orderIds, ordersById, status]
   )
 
@@ -190,7 +193,7 @@ export default function Orders() {
           .rpc('search_orders_page' as never, {
             p_shop_id: shopId,
             p_search: query.trim(),
-            p_status: status === 'Active' ? 'All' : status,
+            p_status: status,
             p_delivery_date: deliveryDate || null,
             p_limit: PAGE_SIZE,
             p_offset: (page - 1) * PAGE_SIZE,
