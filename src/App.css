@@ -839,3 +839,4 @@ b {
 .entity-link:focus-visible,.heading-link:focus-visible{outline:2px solid #9b814f;outline-offset:3px;border-radius:3px}
 .summary-card-button{width:100%;font:inherit;text-align:left;cursor:pointer;color:inherit}
 .summary-card-button:hover{border-color:#b89a58;box-shadow:0 3px 12px rgba(160,130,65,.12)}
+.cutting-complete-mark{display:inline-flex;align-items:center;justify-content:center;color:#397852}

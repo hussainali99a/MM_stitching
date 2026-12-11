@@ -576,6 +576,24 @@ export async function createBooking(shopId: string, input: BookingInput): Promis
   throwOnError(error)
   const booking = data?.[0]
   if (!booking) throw new Error('Booking was not returned by the database.')
+
+  const newMeasurements = input.garments.filter((garment) => !garment.measurementVersionId)
+  if (newMeasurements.length > 0) {
+    if (!booking.customer_id) throw new Error('The booking was saved, but its customer could not be found to save measurements.')
+    try {
+      await saveMeasurementSet(shopId, {
+        customerId: booking.customer_id,
+        firstName: input.firstName,
+        surname: input.surname,
+        mobile: input.mobile,
+        address: input.address,
+      }, newMeasurements)
+    } catch (measurementError) {
+      const detail = measurementError instanceof Error ? ` ${measurementError.message}` : ''
+      throw new Error(`Order ${booking.slip_number} was saved, but its new measurements could not be saved to Measurement History.${detail}`)
+    }
+  }
+
   return `MM-${booking.slip_number}`
 }
 

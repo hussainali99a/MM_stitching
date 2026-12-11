@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { formatDate, kolkataToday } from '../utils/dates'
 
@@ -25,6 +26,9 @@ export default function DatePicker({ label, value, onChange, minDate }: DatePick
   const [open, setOpen] = useState(false)
   const [displayedMonth, setDisplayedMonth] = useState(() => parseDate(value || kolkataToday()))
   const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const popoverRef = useRef<HTMLDivElement>(null)
+  const [popoverPosition, setPopoverPosition] = useState<{ top: number; left: number } | null>(null)
   const labelId = useId()
   const dateId = useId()
   const today = kolkataToday()
@@ -46,7 +50,9 @@ export default function DatePicker({ label, value, onChange, minDate }: DatePick
     if (!open) return
 
     function handlePointerDown(event: PointerEvent) {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) {
+      if (event.target instanceof Node
+        && !rootRef.current?.contains(event.target)
+        && !popoverRef.current?.contains(event.target)) {
         setOpen(false)
       }
     }
@@ -62,6 +68,39 @@ export default function DatePicker({ label, value, onChange, minDate }: DatePick
       document.removeEventListener('keydown', handleKeyDown)
     }
   }, [open])
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPopoverPosition(null)
+      return
+    }
+
+    function placePopover() {
+      const trigger = triggerRef.current
+      const popover = popoverRef.current
+      if (!trigger || !popover) return
+
+      const margin = 12
+      const triggerRect = trigger.getBoundingClientRect()
+      const popoverWidth = Math.min(popover.offsetWidth, window.innerWidth - margin * 2)
+      const popoverHeight = Math.min(popover.offsetHeight, window.innerHeight - margin * 2)
+      const left = Math.max(margin, Math.min(triggerRect.left, window.innerWidth - popoverWidth - margin))
+      const below = triggerRect.bottom + 8
+      const top = below + popoverHeight <= window.innerHeight - margin
+        ? below
+        : Math.max(margin, triggerRect.top - popoverHeight - 8)
+
+      setPopoverPosition({ top, left })
+    }
+
+    placePopover()
+    window.addEventListener('resize', placePopover)
+    window.addEventListener('scroll', placePopover, true)
+    return () => {
+      window.removeEventListener('resize', placePopover)
+      window.removeEventListener('scroll', placePopover, true)
+    }
+  }, [open, displayedMonth])
 
   function showMonth(offset: number) {
     setDisplayedMonth(current => new Date(current.getFullYear(), current.getMonth() + offset, 1))
@@ -84,6 +123,7 @@ export default function DatePicker({ label, value, onChange, minDate }: DatePick
       <span className="date-picker-label" id={labelId}>{label}</span>
       <div className="date-picker" ref={rootRef}>
         <button
+          ref={triggerRef}
           className="date-picker-trigger"
           type="button"
           aria-labelledby={`${labelId} ${dateId}`}
@@ -97,8 +137,19 @@ export default function DatePicker({ label, value, onChange, minDate }: DatePick
           <span id={dateId}>{value ? formatDate(value) : 'Select date'}</span>
           <CalendarDays size={17} aria-hidden="true" />
         </button>
-        {open && (
-          <div className="date-picker-popover" role="dialog" aria-label={`${label} calendar`}>
+        {open && createPortal(
+          <div
+            ref={popoverRef}
+            className="date-picker-popover date-picker-popover-portal"
+            role="dialog"
+            aria-label={`${label} calendar`}
+            style={{
+              top: popoverPosition?.top ?? 12,
+              left: popoverPosition?.left ?? 12,
+              right: 'auto',
+              visibility: popoverPosition ? 'visible' : 'hidden',
+            }}
+          >
             <div className="date-picker-header">
               <button
                 type="button"
@@ -162,7 +213,8 @@ export default function DatePicker({ label, value, onChange, minDate }: DatePick
                 Today
               </button>
             </div>
-          </div>
+          </div>,
+          document.body,
         )}
       </div>
     </div>
