@@ -1,3 +1,4 @@
+import { getGarmentImage } from '../utils/garmentImages'
 import { useGarmentCategories } from '../config/useGarmentCategories'
 import type { GarmentType } from '../types'
 import { useDeferredValue, useMemo, useRef, useState, type FormEvent } from 'react'
@@ -7,6 +8,7 @@ import { useApp } from '../context/appContext'
 import DatePicker from '../components/DatePicker'
 import { GARMENTS } from '../config/garments'
 import { addDays, kolkataToday } from '../utils/dates'
+import { combinedRate, baseRate, customizationLines, cents } from '../utils/customizationCharges'
 import { calculateBalance } from '../utils/money'
 import { showToast } from '../utils/toast'
 import type { Fitting, MeasurementField, MeasurementMode, MeasurementUnit, MeasurementVersion, OrderGarment } from '../types'
@@ -24,6 +26,10 @@ interface DraftGarment {
   instructions: string
   buttonOption?: 'Normal Button' | 'Fancy Button' | 'Clip Button'
   makkhi: boolean
+  woolMakkhi?: boolean
+  makkhiCharge?: number
+  embroideryCharge?: number
+  additionalCharge?: number
   embroidery: boolean
   customizationNotes: string
   cuttingStatus: 'Pending' | 'Completed'
@@ -90,7 +96,11 @@ function reuseGarment(garment: OrderGarment): DraftGarment {
     garmentTypeId: garment.garmentTypeId,
     name: garment.name,
     quantity: garment.quantity,
-    charge: garment.charge,
+    charge: baseRate(garment),
+    woolMakkhi: garment.woolMakkhi,
+    makkhiCharge: garment.makkhiCharge,
+    embroideryCharge: garment.embroideryCharge,
+    additionalCharge: garment.additionalCharge,
     mode: garment.mode,
     unit: garment.unit,
     fields: garment.fields.map((field) => ({ ...field })),
@@ -226,7 +236,7 @@ export default function Booking() {
   }, [deferredSearch, customerSearchIndex])
 
   const total = selected.reduce((sum, garment) => (
-    sum + Math.round((garment.charge + Number.EPSILON) * 100) * garment.quantity
+    sum + cents(combinedRate(garment)) * garment.quantity
   ), 0) / 100
   const advanceNumber = typeof advance === 'number' ? Math.round(advance * 100) / 100 : 0
   const discountNumber = typeof discount === 'number' ? Math.round(discount * 100) / 100 : 0
@@ -332,6 +342,7 @@ export default function Booking() {
     if (!selected.length) issues.push('Select at least one garment.')
     if (selected.some((item) => !Number.isInteger(item.quantity) || item.quantity < 1)) issues.push('Garment quantity must be a positive whole number.')
     if (selected.some((item) => !Number.isFinite(item.charge) || item.charge < 0)) issues.push('Stitching charges must be valid non-negative amounts.')
+    if (selected.some(g => customizationLines(g).some(l => !Number.isFinite(l.rate) || l.rate < 0) || !Number.isFinite(combinedRate(g)))) issues.push('Customization charges must be valid non-negative amounts.')
     if (!Number.isFinite(discountNumber) || discountNumber < 0 || discountNumber > total) issues.push('Discount must be between ₹0 and the order total.')
     if (!Number.isFinite(advanceNumber) || advanceNumber < 0 || advanceNumber > netTotal) issues.push('Advance payment must be between ₹0 and the discounted total.')
     if (issues.length) {
@@ -346,7 +357,11 @@ export default function Booking() {
       garmentTypeId: item.garmentTypeId,
       name: item.garmentTypeId === 'other' && item.customName.trim() ? item.customName.trim() : item.name,
       quantity: item.quantity,
-      charge: item.charge,
+      charge: combinedRate(item),
+      woolMakkhi: item.woolMakkhi,
+      makkhiCharge: item.makkhiCharge ?? 0,
+      embroideryCharge: item.embroideryCharge ?? 0,
+      additionalCharge: item.additionalCharge ?? 0,
       mode: item.mode,
       unit: item.unit,
       fields: item.fields,
@@ -455,7 +470,19 @@ export default function Booking() {
           </><div className="garment-grid">{activeGarments.map((type) => {
             const active = selected.some((item) => item.garmentTypeId === type.id)
             return <button type="button" key={type.id} className={`garment-card ${active ? 'selected' : ''}`} onClick={() => toggleGarment(type.id)}>
-              {active && <span className="garment-check"><Check size={13} /></span>}<GarmentIllustration id={type.id} /><strong>{type.name}</strong><span className="garment-price">₹{type.charge.toLocaleString('en-IN')}</span>
+              {active && <span className="garment-check"><Check size={13} /></span>}<img
+  className="mm-garment-photo"
+  src={getGarmentImage(type.id, type.name)}
+  alt={type.name}
+  loading="lazy"
+  decoding="async"
+  draggable={false}
+  onError={(event) => {
+    if (!event.currentTarget.src.endsWith('/other.webp')) {
+      event.currentTarget.src = '/garments/other.webp'
+    }
+  }}
+/><strong>{type.name}</strong><span className="garment-price">₹{type.charge.toLocaleString('en-IN')}</span>
             </button>
           })}</div>
           {selected.length > 0 && activeGarments.some(type => type.id === selected[selected.length - 1].garmentTypeId) && <button type="button" className="secondary add-garment-button" onClick={() => setSelected([...selected, ({...makeGarment(selected[selected.length - 1].garmentTypeId, activeGarments), unit: settings.measurementUnit})])}><Plus size={16} />Add Another Garment</button>}
@@ -485,7 +512,13 @@ export default function Booking() {
                 </div>
                 {(garment.garmentTypeId === 'kurta' || garment.garmentTypeId === 'pathani') && <fieldset className="button-options"><legend>{garment.garmentTypeId === 'kurta' ? 'Button Option' : 'Button Option'}</legend>{(garment.garmentTypeId === 'kurta' ? ['Normal Button','Fancy Button'] : ['Normal Button','Clip Button']).map((option) => <button type="button" key={option} className={garment.buttonOption === option ? 'option active' : 'option'} onClick={() => updateGarment(garment.id, { buttonOption: option as DraftGarment['buttonOption'] })}>{option}</button>)}</fieldset>}
                 <fieldset className="fitting-options"><legend>Fitting Preference</legend>{(['Slim Fit','Medium Fit','Loose Fit'] as Fitting[]).map((fit) => <button type="button" key={fit} className={garment.fitting === fit ? 'option active' : 'option'} onClick={() => updateGarment(garment.id, { fitting: fit })}>{fit}</button>)}</fieldset>
-                <fieldset className="fitting-options"><legend>Garment Customizations</legend><label className="remember"><input type="checkbox" checked={garment.makkhi} onChange={(e) => updateGarment(garment.id, { makkhi: e.target.checked })} /> Makkhi</label><label className="remember"><input type="checkbox" checked={garment.embroidery} onChange={(e) => updateGarment(garment.id, { embroidery: e.target.checked })} /> Embroidery</label></fieldset>
+                <fieldset className="mm-custom-charges"><legend>Garment Customizations (per garment)</legend>
+                  <label>Makkhi type<select value={garment.woolMakkhi ? 'wool' : garment.makkhi ? 'normal' : 'none'} onChange={e => updateGarment(garment.id, { makkhi: e.target.value === 'normal', woolMakkhi: e.target.value === 'wool', makkhiCharge: e.target.value === 'wool' ? 550 : e.target.value === 'normal' ? 450 : 0 })}><option value="none">None</option><option value="normal">Makkhi</option><option value="wool">Wool Makkhi</option></select></label>
+                  {(garment.makkhi || garment.woolMakkhi) && <label>Makkhi charge (₹)<input type="number" min="0" step="0.01" value={garment.makkhiCharge ?? 0} onChange={e => updateGarment(garment.id, { makkhiCharge: Number(e.target.value) })} /></label>}
+                  <label className="remember"><input type="checkbox" checked={garment.embroidery} onChange={e => updateGarment(garment.id, { embroidery: e.target.checked })} /> Embroidery</label>
+                  {garment.embroidery && <label>Embroidery charge (₹)<input type="number" min="0" step="0.01" value={garment.embroideryCharge ?? 0} onChange={e => updateGarment(garment.id, { embroideryCharge: Number(e.target.value) })} /></label>}
+                  <label>Other additional charges (₹)<input type="number" min="0" step="0.01" value={garment.additionalCharge ?? 0} onChange={e => updateGarment(garment.id, { additionalCharge: Number(e.target.value) })} /></label>
+                </fieldset>
                 {garment.mode === 'Sample' && garment.garmentTypeId === 'kurta' ? <><KurtaDiagram /><p className="diagram-note">Diagram positions and tailoring terminology require client verification before production use.</p></> : null}
                 <div className="measurement-fields">{garment.fields.map((field, index) => <label key={field.key}>{field.label}<div className="unit-input"><input type="number" step="0.1" min="0" value={field.value} onChange={(e) => { const fields = [...garment.fields]; fields[index] = { ...field, value: e.target.value === '' ? '' : Number(e.target.value) }; updateGarment(garment.id, { fields }) }} /><span>{garment.unit === 'Inches' ? 'in' : 'cm'}</span></div></label>)}</div>
                 <label className="wide-field">Description / Special Instructions<textarea rows={3} value={garment.instructions} onChange={(e) => updateGarment(garment.id, { instructions: e.target.value })} placeholder="Collar, pockets, sleeve changes, or other requirements" /></label>
@@ -499,7 +532,7 @@ export default function Booking() {
         <section className="booking-section">
           <div className="section-heading"><span>E</span><div><h3>Billing & Payment</h3><p>All amounts are in Indian Rupees.</p></div></div>
           <div className="billing-layout">
-            <div className="order-summary">{selected.map((garment) => <div className="summary-line" key={garment.id}><div><strong>{garment.garmentTypeId === 'other' && garment.customName ? garment.customName : garment.name}</strong><span>Qty {garment.quantity} × ₹{garment.charge.toLocaleString('en-IN')}</span></div><strong>₹{(Math.round((garment.charge + Number.EPSILON) * 100) * garment.quantity / 100).toLocaleString('en-IN')}</strong></div>)}{selected.length === 0 && <div className="empty-inline">No garments selected.</div>}</div>
+            <div className="order-summary">{selected.map((garment) => <div className="summary-line" key={garment.id}><div><strong>{garment.garmentTypeId === 'other' && garment.customName ? garment.customName : garment.name}</strong><span>Qty {garment.quantity} × ₹{garment.charge.toLocaleString('en-IN')}</span>{customizationLines(garment).map(l => <span key={l.name}>{l.name}: {garment.quantity} × ₹{l.rate.toLocaleString('en-IN')} = ₹{(cents(l.rate)*garment.quantity/100).toLocaleString('en-IN')}</span>)}</div><strong>₹{(cents(combinedRate(garment)) * garment.quantity / 100).toLocaleString('en-IN')}</strong></div>)}{selected.length === 0 && <div className="empty-inline">No garments selected.</div>}</div>
             <div className="payment-summary"><div><span>Subtotal</span><strong>₹{total.toLocaleString('en-IN')}</strong></div><label>Discount<div className="currency-input"><span>₹</span><input type="number" min="0" max={total} step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value === '' ? '' : Math.round(Number(e.target.value) * 100) / 100)} /></div></label><div><span>Total After Discount</span><strong>₹{netTotal.toLocaleString('en-IN')}</strong></div><label>Advance Payment<div className="currency-input"><span>₹</span><input type="number" min="0" max={netTotal} step="0.01" value={advance} onChange={(e) => setAdvance(e.target.value === '' ? '' : Math.round(Number(e.target.value) * 100) / 100)} /></div></label><div><span>Remaining Balance</span><strong>₹{balance.toLocaleString('en-IN')}</strong></div><div><span>Payment Status</span><span className={`status ${paymentStatus === 'Paid' ? 'green' : paymentStatus === 'Partial' ? 'amber' : 'gray'}`}>{paymentStatus}</span></div></div>
           </div>
         </section>
@@ -508,3 +541,4 @@ export default function Booking() {
     </div>
   )
 }
+

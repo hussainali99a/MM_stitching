@@ -1,3 +1,4 @@
+import { baseRate, customizationLines } from '../utils/customizationCharges'
 import { createWhatsAppReceipt, createWhatsAppUrl } from '../utils/whatsapp'
 import { getSupabaseClient } from '../lib/supabase'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
@@ -411,7 +412,7 @@ export default function Orders() {
         <p><strong>Slip:</strong> {receiptOrder.slipNumber} · <strong>Bill:</strong> {receiptOrder.billBookNumber}</p>
         <p><strong>Customer:</strong> {customers.find((item) => item.id === receiptOrder.customerId)?.firstName} {customers.find((item) => item.id === receiptOrder.customerId)?.surname}</p>
         <p><strong>Date:</strong> {formatDate(kolkataToday())} · <strong>Delivery:</strong> {formatDate(receiptOrder.deliveryDate)}</p>
-        <div className="table-wrap"><table><thead><tr><th>Garment</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>{receiptOrder.garments.map((garment) => <tr key={garment.id}><td>{garment.name}</td><td>{garment.quantity}</td><td>₹{garment.charge.toFixed(2)}</td><td>₹{(garment.quantity * garment.charge).toFixed(2)}</td></tr>)}</tbody></table></div>
+        <div className="table-wrap"><table><thead><tr><th>Garment</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>{receiptOrder.garments.map((garment) => <tr key={garment.id}><td>{garment.name}{customizationLines(garment).length > 0 && <><span className="cell-sub">Stitching: ₹{baseRate(garment).toFixed(2)} / pc</span>{customizationLines(garment).map(l => <span className="cell-sub" key={l.name}>{l.name}: ₹{l.rate.toFixed(2)} / pc</span>)}</>}</td><td>{garment.quantity}</td><td>₹{garment.charge.toFixed(2)}</td><td>₹{(garment.quantity * garment.charge).toFixed(2)}</td></tr>)}</tbody></table></div>
         <p><strong>Subtotal:</strong> ₹{(receiptOrder.payment.total + receiptOrder.payment.discount).toFixed(2)} · <strong>Discount:</strong> ₹{receiptOrder.payment.discount.toFixed(2)} · <strong>Total:</strong> ₹{receiptOrder.payment.total.toFixed(2)}</p>
         <p><strong>Paid:</strong> ₹{receiptOrder.payment.advance.toFixed(2)} · <strong>Balance:</strong> ₹{receiptOrder.payment.balance.toFixed(2)}</p>
         <h4>Payment history</h4>{receiptOrder.payment.history.map((payment) => <p key={payment.id}>{formatDate(payment.receivedAt.slice(0, 10))} · {payment.method} · ₹{payment.amount.toFixed(2)}{payment.reference ? ` · ${payment.reference}` : ''}</p>)}

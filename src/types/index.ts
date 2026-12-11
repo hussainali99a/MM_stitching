@@ -44,6 +44,10 @@ export interface OrderGarment {
   instructions: string
   buttonOption?: 'Normal Button' | 'Fancy Button' | 'Clip Button'
   makkhi: boolean
+  woolMakkhi?: boolean
+  makkhiCharge?: number
+  embroideryCharge?: number
+  additionalCharge?: number
   embroidery: boolean
   customizationNotes: string
   cuttingStatus: CuttingStatus

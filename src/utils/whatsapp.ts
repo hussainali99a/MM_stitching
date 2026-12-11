@@ -1,4 +1,5 @@
-﻿import type { Customer, Order } from '../types'
+import { baseRate, customizationLines, cents } from './customizationCharges'
+import type { Customer, Order } from '../types'
 
 function money(value: number): string {
   return `₹${value.toLocaleString('en-IN', {
@@ -59,17 +60,31 @@ const methods = [...new Set(
     `Delivery: ${delivery} ${order.deliveryDate.slice(0, 4)}`,
     '━━━━━━━━━━━━━━━━━━━━',
     '*ITEM DETAILS*',
-    ...order.garments.map((garment, index) =>
-      `${index + 1}. ${garment.name} × ${garment.quantity}`
-    ),
+    ...order.garments.flatMap((garment, index) => {
+      const quantity = garment.quantity
+      const base = baseRate(garment)
+      const extras = customizationLines(garment)
+
+      return [
+        `*${index + 1}. ${garment.name}*`,
+        `Stitching: ${quantity} × ${money(base)} = ${money(cents(base) * quantity / 100)}`,
+        ...extras.map(line =>
+          `${line.name}: ${quantity} × ${money(line.rate)} = ${money(cents(line.rate) * quantity / 100)}`
+        ),
+        `Item Total: ${money(cents(garment.charge) * quantity / 100)}`,
+        '',
+      ]
+    }),
     '━━━━━━━━━━━━━━━━━━━━',
-    `Extra Charges: ${money(0)}`,
+    `Subtotal: ${money(order.garments.reduce((sum, garment) => sum + cents(garment.charge) * garment.quantity, 0) / 100)}`,
+    `Customization charges included: ${money(order.garments.reduce((sum, garment) => sum + customizationLines(garment).reduce((total, line) => total + cents(line.rate) * garment.quantity, 0), 0) / 100)}`,
     `Discount: ${money(payment.discount)}`,
-    `Tax: ${money(0)}`,
+
     `*Total Amount: ${money(payment.total)}*`,
     `Paid Amount: ${money(payment.advance)}`,
     `*Balance Due: ${money(payment.balance)}*`,
     `Payment: ${paymentMethod}`,
+    `Payment Status: ${payment.balance <= 0 ? 'Paid' : payment.advance > 0 ? 'Partially Paid' : 'Pending'}`,
     '━━━━━━━━━━━━━━━━━━━━',
     'Thank you for choosing',
     '*MM STITCHING ART*',
