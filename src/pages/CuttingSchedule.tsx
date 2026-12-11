@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { CalendarDays, CheckCircle2, AlertTriangle, Clock3, Scissors } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/appContext'
 import { cuttingDateForDelivery, formatDate, kolkataToday } from '../utils/dates'
 import { showToast } from '../utils/toast'
 
 export default function CuttingSchedule() {
   const { customers, orders, settings, updateCuttingStatus, updateCuttingSchedule } = useApp()
+  const navigate = useNavigate()
   const [date, setDate] = useState('')
   const [addOrderId, setAddOrderId] = useState('')
   const [addCuttingDate, setAddCuttingDate] = useState(kolkataToday())
@@ -21,7 +23,8 @@ export default function CuttingSchedule() {
     const customer = customersById.get(order.customerId)
     return { order, garment, customerName: customer ? `${customer.firstName} ${customer.surname}` : 'Unknown', mobile: customer?.mobile || '—' }
   })).filter((task) => (
-    !['Cancelled', 'Delivered'].includes(task.order.status)
+    task.order.status !== 'Cancelled'
+    && (task.order.status !== 'Delivered' || task.garment.cuttingStatus === 'Completed')
     && task.garment.cuttingScheduled !== false
   )), [orders, customersById])
   const visible = tasks.filter((task) => !date || task.order.cuttingDate === date).sort((a, b) => a.order.cuttingDate.localeCompare(b.order.cuttingDate))
@@ -119,7 +122,7 @@ export default function CuttingSchedule() {
           const todayTask = task.order.cuttingDate === today && task.garment.cuttingStatus === 'Pending'
           const status = task.garment.cuttingStatus === 'Completed' ? 'Completed' : overdueTask ? 'Overdue' : todayTask ? "Today's Pending" : 'Upcoming'
           const tone = task.garment.cuttingStatus === 'Completed' ? 'green' : overdueTask ? 'red' : todayTask ? 'amber' : 'gray'
-          return <tr key={task.garment.id}><td><input type="checkbox" checked={task.garment.cuttingStatus === 'Completed'} onChange={(e) => toggle(task.order.id, task.garment.id, e.target.checked)} aria-label={`Complete ${task.garment.name} cutting`} /></td><td><strong>{task.customerName}</strong></td><td>{task.mobile}</td><td>{task.order.slipNumber}</td><td>{task.garment.name}</td><td>{formatDate(task.order.deliveryDate)}</td><td>{formatDate(task.order.cuttingDate)}</td><td><span className={`status ${tone}`}>{status}</span></td><td><button type="button" className="text-button" onClick={() => void removeFromSchedule(task.order.id)}>Remove</button></td></tr>
+          return <tr key={task.garment.id}><td><input type="checkbox" checked={task.garment.cuttingStatus === 'Completed'} onChange={(e) => toggle(task.order.id, task.garment.id, e.target.checked)} aria-label={`Complete ${task.garment.name} cutting`} /></td><td><button type="button" className="entity-link" onClick={() => navigate(`/customers/${task.order.customerId}`)}>{task.customerName}</button></td><td>{task.mobile}</td><td><button type="button" className="entity-link" onClick={() => navigate(`/orders?slip=${encodeURIComponent(task.order.slipNumber)}`)}>{task.order.slipNumber}</button></td><td>{task.garment.name}</td><td>{formatDate(task.order.deliveryDate)}</td><td>{formatDate(task.order.cuttingDate)}</td><td><span className={`status ${tone}`}>{status}</span></td><td><button type="button" className="text-button" onClick={() => void removeFromSchedule(task.order.id)}>Remove</button></td></tr>
         })}</tbody></table></div>
         <div style={{
           display: 'flex',

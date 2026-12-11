@@ -834,3 +834,8 @@ b {
 @media(max-width:560px){.paid-customer-pagination{align-items:flex-start;flex-direction:column}.paid-customer-pagination>div{width:100%;justify-content:space-between}.paid-history-summary{align-items:flex-start;flex-direction:column;gap:9px}}
 .cutting-date-controls{display:flex;align-items:center;gap:8px}
 @media(max-width:560px){.cutting-date-controls{width:100%;justify-content:space-between}.cutting-date-controls .date-filter{flex:1;justify-content:flex-start}.cutting-date-controls .date-filter input{min-width:0;width:100%}}
+.entity-link,.heading-link{display:inline;padding:0;border:0;background:transparent;color:var(--navy);font:inherit;font-weight:800;text-align:left;cursor:pointer}
+.entity-link:hover,.heading-link:hover{text-decoration:underline;text-underline-offset:2px}
+.entity-link:focus-visible,.heading-link:focus-visible{outline:2px solid #9b814f;outline-offset:3px;border-radius:3px}
+.summary-card-button{width:100%;font:inherit;text-align:left;cursor:pointer;color:inherit}
+.summary-card-button:hover{border-color:#b89a58;box-shadow:0 3px 12px rgba(160,130,65,.12)}

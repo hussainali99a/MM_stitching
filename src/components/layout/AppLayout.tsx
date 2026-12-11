@@ -268,12 +268,7 @@ export default function AppLayout() {
     if (refreshing) return
 
     setRefreshing(true)
-
-    try {
-      await reload()
-    } finally {
-      setRefreshing(false)
-    }
+    window.location.reload()
   }
 
   if (loading) {
@@ -453,8 +448,8 @@ export default function AppLayout() {
             className="secondary refresh-button"
             onClick={() => void refreshRecords()}
             disabled={refreshing}
-            aria-label="Refresh records"
-            title="Refresh records"
+            aria-label="Refresh the whole site"
+            title="Refresh the whole site"
           >
             <RefreshCw
               size={16}
