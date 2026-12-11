@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
 import { CalendarDays, CheckCircle2, AlertTriangle, Clock3, Scissors } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/appContext'
 import { cuttingDateForDelivery, formatDate, kolkataToday } from '../utils/dates'
 import { showToast } from '../utils/toast'
 
 export default function CuttingSchedule() {
   const { customers, orders, settings, updateCuttingStatus, updateCuttingSchedule } = useApp()
-  const [date, setDate] = useState(kolkataToday())
+  const navigate = useNavigate()
+  const [date, setDate] = useState('')
   const [addOrderId, setAddOrderId] = useState('')
   const [addCuttingDate, setAddCuttingDate] = useState(kolkataToday())
   const today = kolkataToday()
@@ -21,7 +23,8 @@ export default function CuttingSchedule() {
     const customer = customersById.get(order.customerId)
     return { order, garment, customerName: customer ? `${customer.firstName} ${customer.surname}` : 'Unknown', mobile: customer?.mobile || '—' }
   })).filter((task) => (
-    !['Cancelled', 'Delivered'].includes(task.order.status)
+    task.order.status !== 'Cancelled'
+    && (task.order.status !== 'Delivered' || task.garment.cuttingStatus === 'Completed')
     && task.garment.cuttingScheduled !== false
   )), [orders, customersById])
   const visible = tasks.filter((task) => !date || task.order.cuttingDate === date).sort((a, b) => a.order.cuttingDate.localeCompare(b.order.cuttingDate))
@@ -79,7 +82,7 @@ export default function CuttingSchedule() {
   }
 
   const cards = [
-    { label: 'Scheduled on Date', value: scheduledForDate, icon: CalendarDays, tone: 'blue' },
+    { label: date ? 'Scheduled on Date' : 'Scheduled Cutting', value: scheduledForDate, icon: CalendarDays, tone: 'blue' },
     { label: 'Pending Cutting', value: pending, icon: Clock3, tone: 'amber' },
     { label: 'Overdue Cutting', value: overdue, icon: AlertTriangle, tone: 'red' },
     { label: 'Completed Cutting', value: completed, icon: CheckCircle2, tone: 'green' },
@@ -88,7 +91,7 @@ export default function CuttingSchedule() {
 
   return (
     <div className="page">
-      <div className="page-heading"><div><span className="eyebrow">Workshop</span><h2>Daily Cutting Schedule</h2></div><div className="date-filter"><CalendarDays size={17} /><input type="date" value={date} onChange={(e) => { setDate(e.target.value); setPage(1) }} /></div></div>
+      <div className="page-heading"><div><span className="eyebrow">Workshop</span><h2>Daily Cutting Schedule</h2></div><div className="cutting-date-controls"><button type="button" className="secondary" aria-pressed={!date} onClick={() => { setDate(''); setPage(1) }}>All Dates</button><div className="date-filter"><CalendarDays size={17} /><input type="date" aria-label="Filter cutting schedule by date" value={date} onChange={(e) => { setDate(e.target.value); setPage(1) }} /></div></div></div>
       <section className="summary-grid five">{cards.map(({ label, value, icon: Icon, tone }) => <article className="summary-card" key={label}><div className={`summary-icon ${tone}`}><Icon size={19} /></div><div><span>{label}</span><strong>{value}</strong></div></article>)}</section>
       <section className="panel">
         <div className="filter-row cutting-add-row">
@@ -119,7 +122,7 @@ export default function CuttingSchedule() {
           const todayTask = task.order.cuttingDate === today && task.garment.cuttingStatus === 'Pending'
           const status = task.garment.cuttingStatus === 'Completed' ? 'Completed' : overdueTask ? 'Overdue' : todayTask ? "Today's Pending" : 'Upcoming'
           const tone = task.garment.cuttingStatus === 'Completed' ? 'green' : overdueTask ? 'red' : todayTask ? 'amber' : 'gray'
-          return <tr key={task.garment.id}><td><input type="checkbox" checked={task.garment.cuttingStatus === 'Completed'} onChange={(e) => toggle(task.order.id, task.garment.id, e.target.checked)} aria-label={`Complete ${task.garment.name} cutting`} /></td><td><strong>{task.customerName}</strong></td><td>{task.mobile}</td><td>{task.order.slipNumber}</td><td>{task.garment.name}</td><td>{formatDate(task.order.deliveryDate)}</td><td>{formatDate(task.order.cuttingDate)}</td><td><span className={`status ${tone}`}>{status}</span></td><td><button type="button" className="text-button" onClick={() => void removeFromSchedule(task.order.id)}>Remove</button></td></tr>
+          return <tr key={task.garment.id}><td>{task.garment.cuttingStatus === 'Completed' ? <span className="cutting-complete-mark" aria-label="Cutting completed" title="Cutting completed"><CheckCircle2 size={18} /></span> : <input type="checkbox" onChange={(e) => toggle(task.order.id, task.garment.id, e.target.checked)} aria-label={`Mark ${task.garment.name} cutting as completed`} />}</td><td><button type="button" className="entity-link" onClick={() => navigate(`/customers/${task.order.customerId}`)}>{task.customerName}</button></td><td>{task.mobile}</td><td><button type="button" className="entity-link" onClick={() => navigate(`/orders?slip=${encodeURIComponent(task.order.slipNumber)}`)}>{task.order.slipNumber}</button></td><td>{task.garment.name}</td><td>{formatDate(task.order.deliveryDate)}</td><td>{formatDate(task.order.cuttingDate)}</td><td><span className={`status ${tone}`}>{status}</span></td><td><button type="button" className="text-button" onClick={() => void removeFromSchedule(task.order.id)}>Remove</button></td></tr>
         })}</tbody></table></div>
         <div style={{
           display: 'flex',
@@ -144,7 +147,7 @@ export default function CuttingSchedule() {
             </button>
           </div>
         </div>
-        {visible.length === 0 && <div className="empty-state"><CalendarDays size={28} /><h3>No cutting work on this date</h3><p>Try another date or select today.</p></div>}
+        {visible.length === 0 && <div className="empty-state"><CalendarDays size={28} /><h3>{date ? 'No cutting work on this date' : 'No cutting work scheduled'}</h3><p>{date ? 'Choose All Dates or select another date.' : 'New orders will appear here on their scheduled cutting date.'}</p></div>}
       </section>
     </div>
   )

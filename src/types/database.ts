@@ -274,7 +274,7 @@ export type Database = {
           created_at: string
           first_name: string
           id: string
-          mobile: string
+          mobile: string | null
           notes: string | null
           serial_number: number
           shop_id: string
@@ -287,7 +287,7 @@ export type Database = {
           created_at?: string
           first_name: string
           id?: string
-          mobile: string
+          mobile?: string | null
           notes?: string | null
           serial_number?: number
           shop_id: string
@@ -299,7 +299,7 @@ export type Database = {
           created_at?: string
           first_name?: string
           id?: string
-          mobile?: string
+          mobile?: string | null
           notes?: string | null
           serial_number?: number
           shop_id?: string
@@ -313,6 +313,81 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      old_register_records: {
+        Row: {
+          address: string | null
+          created_at: string
+          customer_id: string | null
+          first_name: string
+          garment_type_id: string | null
+          garment_description: string | null
+          garment_type: string | null
+          historical_notes: string | null
+          id: string
+          measurement_fields: Json
+          measurement_mode: string | null
+          measurement_unit: string | null
+          mobile: string | null
+          old_slip_number: string
+          shop_id: string
+          surname: string
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string
+          customer_id?: string | null
+          first_name: string
+          garment_type_id?: string | null
+          garment_description?: string | null
+          garment_type?: string | null
+          historical_notes?: string | null
+          id?: string
+          measurement_fields?: Json
+          measurement_mode?: string | null
+          measurement_unit?: string | null
+          mobile?: string | null
+          old_slip_number: string
+          shop_id: string
+          surname: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          customer_id?: string | null
+          first_name?: string
+          garment_type_id?: string | null
+          garment_description?: string | null
+          garment_type?: string | null
+          historical_notes?: string | null
+          id?: string
+          measurement_fields?: Json
+          measurement_mode?: string | null
+          measurement_unit?: string | null
+          mobile?: string | null
+          old_slip_number?: string
+          shop_id?: string
+          surname?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "old_register_records_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "old_register_records_shop_id_customer_id_fkey"
+            columns: ["shop_id", "customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["shop_id", "id"]
           },
         ]
       }
@@ -1099,6 +1174,80 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      search_paid_customer_page: {
+        Args: {
+          p_limit?: number
+          p_offset?: number
+          p_search?: string
+          p_shop_id: string
+        }
+        Returns: {
+          bill_book_number: number
+          booking_id: string
+          customer_id: string
+          first_name: string
+          invoice_id: string
+          mobile: string | null
+          order_status: string
+          paid_amount: number
+          paid_at: string | null
+          payment_count: number
+          slip_number: string
+          surname: string
+          total_amount: number
+          total_records: number
+        }[]
+      }
+      save_old_register_record: {
+        Args: {
+          p_address: string | null
+          p_customer_id: string | null
+          p_first_name: string
+          p_garment_description: string | null
+          p_garment_type: string | null
+          p_garment_type_id: string | null
+          p_historical_notes: string | null
+          p_measurement_fields: Json
+          p_measurement_mode: string | null
+          p_measurement_unit: string | null
+          p_mobile: string | null
+          p_old_slip_number: string
+          p_record_id: string | null
+          p_shop_id: string
+          p_surname: string
+        }
+        Returns: {
+          customer_id: string
+          record_id: string
+        }[]
+      }
+      search_old_register_page: {
+        Args: {
+          p_limit?: number
+          p_offset?: number
+          p_search?: string
+          p_shop_id: string
+        }
+        Returns: {
+          address: string | null
+          created_at: string
+          customer_id: string | null
+          first_name: string
+          garment_type_id: string | null
+          garment_description: string | null
+          garment_type: string | null
+          historical_notes: string | null
+          id: string
+          measurement_fields: Json
+          measurement_mode: string | null
+          measurement_unit: string | null
+          mobile: string | null
+          old_slip_number: string
+          surname: string
+          total_records: number
+          updated_at: string
+        }[]
+      }
       accept_admin_invitation: {
         Args: Record<PropertyKey, never>
         Returns: string

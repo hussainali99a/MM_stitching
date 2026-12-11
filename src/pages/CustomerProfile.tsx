@@ -25,7 +25,7 @@ export default function CustomerProfile() {
     setForm({
       firstName: currentCustomer.firstName,
       surname: currentCustomer.surname,
-      mobile: currentCustomer.mobile,
+      mobile: currentCustomer.mobile.replace(/\D/g, '').slice(0, 10),
       address: currentCustomer.address ?? '',
     })
     setError('')
@@ -34,8 +34,13 @@ export default function CustomerProfile() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (!form.firstName.trim() || !form.surname.trim() || !/^([6-9]\d{9})$/.test(form.mobile)) {
-      setError('Enter a first name, surname and valid 10-digit Indian mobile number.')
+    if (!form.firstName.trim() || !form.surname.trim()) {
+      setError('Enter a first name and surname.')
+      return
+    }
+    const normalizedMobile = form.mobile.replace(/\D/g, '').slice(0, 10)
+    if (normalizedMobile && !/^([6-9]\d{9})$/.test(normalizedMobile)) {
+      setError('Enter a valid 10-digit Indian mobile number or leave it empty.')
       return
     }
     setSaving(true)
@@ -55,7 +60,7 @@ export default function CustomerProfile() {
       <button className="back-button" onClick={() => navigate('/customers')}><ArrowLeft size={17} />Back to Customers</button>
       <section className="profile-header">
         <div className="profile-avatar">{currentCustomer.firstName.charAt(0)}{currentCustomer.surname.charAt(0)}</div>
-        <div><h2>{currentCustomer.firstName} {currentCustomer.surname}</h2><p>Customer #{currentCustomer.serialNumber} · {currentCustomer.mobile} · {currentCustomer.address || 'Address not recorded'}</p></div>
+        <div><h2>{currentCustomer.firstName} {currentCustomer.surname}</h2><p>Customer #{currentCustomer.serialNumber} · {currentCustomer.mobile || 'Mobile not recorded'} · {currentCustomer.address || 'Address not recorded'}</p></div>
         <div className="heading-actions"><button className="secondary" onClick={startEditing}><Pencil size={17} />Edit Customer</button><button className="primary" onClick={() => navigate(`/booking?customer=${currentCustomer.id}`)}><Plus size={17} />Create New Booking</button></div>
       </section>
       <div className="profile-stats">
@@ -78,7 +83,7 @@ export default function CustomerProfile() {
       {editing && <div className="modal-backdrop" onClick={() => setEditing(false)}><form className="modal" role="dialog" aria-modal="true" aria-labelledby="edit-customer-title" onSubmit={(event) => void save(event)} onClick={(event) => event.stopPropagation()}>
         <div className="modal-header"><h3 id="edit-customer-title">Edit Customer</h3><button className="icon-button" type="button" onClick={() => setEditing(false)} aria-label="Close edit form"><X size={18} /></button></div>
         {error && <div className="alert error" role="alert">{error}</div>}
-        <div className="form-grid two"><label>First name<input value={form.firstName} onChange={(event) => setForm({ ...form, firstName: event.target.value })} required /></label><label>Surname<input value={form.surname} onChange={(event) => setForm({ ...form, surname: event.target.value })} required /></label><label>Mobile<input inputMode="numeric" value={form.mobile} onChange={(event) => setForm({ ...form, mobile: event.target.value.replace(/\D/g, '').slice(0, 10) })} required /></label><label>Address<input value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label></div>
+        <div className="form-grid two"><label>First name<input value={form.firstName} onChange={(event) => setForm({ ...form, firstName: event.target.value })} required /></label><label>Surname<input value={form.surname} onChange={(event) => setForm({ ...form, surname: event.target.value })} required /></label><label>Mobile (optional)<input inputMode="numeric" value={form.mobile} onChange={(event) => setForm({ ...form, mobile: event.target.value.replace(/\D/g, '').slice(0, 10) })} /></label><label>Address<input value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label></div>
         <div className="modal-actions"><button className="secondary" type="button" onClick={() => setEditing(false)}>Cancel</button><button className="primary" type="submit" disabled={saving}><Save size={16} />{saving ? 'Saving…' : 'Save Customer'}</button></div>
       </form></div>}
     </div>

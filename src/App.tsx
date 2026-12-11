@@ -10,6 +10,7 @@ const Booking = lazy(() => import('./pages/Booking'))
 const Customers = lazy(() => import('./pages/Customers'))
 const CustomerProfile = lazy(() => import('./pages/CustomerProfile'))
 const Orders = lazy(() => import('./pages/Orders'))
+const PaidCustomers = lazy(() => import('./pages/PaidCustomers'))
 const CuttingSchedule = lazy(() => import('./pages/CuttingSchedule'))
 const Measurements = lazy(() => import('./pages/Measurements'))
 const Reports = lazy(() => import('./pages/Reports'))
@@ -40,8 +41,10 @@ export default function App() {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/booking" element={<Booking />} />
             <Route path="/customers" element={<Customers />} />
+            <Route path="/old-register" element={<Navigate to="/booking?mode=historical" replace />} />
             <Route path="/customers/:customerId" element={<CustomerProfile />} />
             <Route path="/orders" element={<Orders />} />
+            <Route path="/paid-customers" element={<PaidCustomers />} />
             <Route path="/cutting" element={<CuttingSchedule />} />
             <Route path="/measurements" element={<Measurements />} />
             <Route path="/reports" element={<Reports />} />

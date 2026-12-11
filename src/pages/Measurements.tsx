@@ -75,7 +75,7 @@ export default function Measurements() {
                     </time>
                     <div className="history-card-customer">
                       <UserRound size={14} />
-                      <span>{customer ? `${customer.firstName} ${customer.surname} · ${customer.mobile}` : 'Customer unavailable'}</span>
+                      {customer ? <button type="button" className="entity-link" onClick={() => navigate(`/customers/${customer.id}`)}>{customer.firstName} {customer.surname} · {customer.mobile}</button> : <span>Customer unavailable</span>}
                     </div>
                     <div className="measurement-tags">
                       <span>{version.mode}</span>

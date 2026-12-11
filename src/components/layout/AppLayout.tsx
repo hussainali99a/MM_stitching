@@ -126,6 +126,7 @@ import {
   UserPlus,
   Users,
   ClipboardList,
+  BadgeCheck,
   CalendarDays,
   Ruler,
   Settings,
@@ -147,6 +148,7 @@ const navItems = [
   { to: '/booking', label: 'New Booking', icon: UserPlus },
   { to: '/customers', label: 'Customers', icon: Users },
   { to: '/orders', label: 'Orders', icon: ClipboardList },
+  { to: '/paid-customers', label: 'Paid Customers', icon: BadgeCheck },
   { to: '/cutting', label: 'Daily Cutting', icon: CalendarDays },
   { to: '/measurements', label: 'Measurements', icon: Ruler },
   { to: '/reports', label: 'Reports', icon: ChartNoAxesCombined },
@@ -158,6 +160,7 @@ const titles: Record<string, string> = {
   '/booking': 'New Booking',
   '/customers': 'Customers',
   '/orders': 'Orders',
+  '/paid-customers': 'Paid Customers',
   '/cutting': 'Daily Cutting Schedule',
   '/measurements': 'Measurements',
   '/reports': 'Reports',
@@ -265,12 +268,7 @@ export default function AppLayout() {
     if (refreshing) return
 
     setRefreshing(true)
-
-    try {
-      await reload()
-    } finally {
-      setRefreshing(false)
-    }
+    window.location.reload()
   }
 
   if (loading) {
@@ -450,8 +448,8 @@ export default function AppLayout() {
             className="secondary refresh-button"
             onClick={() => void refreshRecords()}
             disabled={refreshing}
-            aria-label="Refresh records"
-            title="Refresh records"
+            aria-label="Refresh the whole site"
+            title="Refresh the whole site"
           >
             <RefreshCw
               size={16}

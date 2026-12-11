@@ -408,7 +408,7 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
     serialNumber: customer.serial_number,
     firstName: customer.first_name,
     surname: customer.surname,
-    mobile: customer.mobile,
+    mobile: customer.mobile ?? '',
     address: customer.address ?? undefined,
   }))
 
@@ -511,7 +511,7 @@ export async function updateCustomer(shopId: string, customerId: string, changes
     .update({
       first_name: changes.firstName.trim(),
       surname: changes.surname.trim(),
-      mobile: changes.mobile.trim(),
+      mobile: changes.mobile.replace(/\D/g, '').slice(0, 10) || null,
       address: changes.address.trim() || null,
     })
     .eq('shop_id', shopId)
@@ -576,6 +576,24 @@ export async function createBooking(shopId: string, input: BookingInput): Promis
   throwOnError(error)
   const booking = data?.[0]
   if (!booking) throw new Error('Booking was not returned by the database.')
+
+  const newMeasurements = input.garments.filter((garment) => !garment.measurementVersionId)
+  if (newMeasurements.length > 0) {
+    if (!booking.customer_id) throw new Error('The booking was saved, but its customer could not be found to save measurements.')
+    try {
+      await saveMeasurementSet(shopId, {
+        customerId: booking.customer_id,
+        firstName: input.firstName,
+        surname: input.surname,
+        mobile: input.mobile,
+        address: input.address,
+      }, newMeasurements)
+    } catch (measurementError) {
+      const detail = measurementError instanceof Error ? ` ${measurementError.message}` : ''
+      throw new Error(`Order ${booking.slip_number} was saved, but its new measurements could not be saved to Measurement History.${detail}`)
+    }
+  }
+
   return `MM-${booking.slip_number}`
 }
 
