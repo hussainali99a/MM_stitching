@@ -761,7 +761,27 @@ export default function Booking() {
         </section>
 
         <section className="booking-section">
-          <div className="section-heading"><span>C</span><div><h3>Select Garments</h3><p>Choose one or multiple garment types.</p></div></div>
+          <div className="section-heading"><span>C</span><div><h3>Shared Measurements</h3><p>Use this measurement book for any garments you select, or fill it in before choosing garments.</p></div></div>
+          <article className="measurement-card shared-measurements-card">
+            <div className="measurement-header"><div className="measurement-title"><div><strong>Body Measurements</strong><span>Upper and lower body measurements for this order</span></div></div></div>
+            <div className="measurement-body shared-measurements-body">
+              <div className="shared-book-toolbar">
+                <label>Measurement Type<select value={measurementGroups[0].mode} onChange={(event) => updateSharedSetting({ mode: event.target.value as MeasurementMode, unit: measurementGroups[0].unit })}><option>Normal</option><option>Sample</option></select></label>
+                <label>Measurement Unit<select value={measurementGroups[0].unit} onChange={(event) => updateSharedSetting({ mode: measurementGroups[0].mode, unit: event.target.value as MeasurementUnit })}><option>Inches</option><option>Centimeters</option></select></label>
+                {customerId && <label className="saved-body-version">Use a saved body measurement version<select value={measurementBookVersionId} onChange={(event) => applyMeasurementVersion(event.target.value)}><option value="">Enter shared measurements</option>{measurementVersions.filter((version) => version.customerId === customerId && version.garmentTypeId === 'body-measurements').map((version) => <option key={version.id} value={version.id}>Version {version.versionNumber} · {version.createdAt.slice(0, 10)}</option>)}</select></label>}
+              </div>
+              {measurementGroups.map((group) => (
+              <section className="shared-measurement-group" key={group.group}>
+                <div className="shared-measurement-heading"><div><strong>{group.group === 'upper' ? 'Upper Body' : 'Lower Body'}</strong><span>{group.garments.length ? `Shared by: ${group.garments.map((garment) => garment.name).join(', ')}` : 'Ready to use for matching garments'}</span></div></div>
+                <div className="measurement-fields">{group.fields.map((field) => <label key={field.key}>{field.label}<div className="unit-input"><input type="number" step="0.1" min="0" value={field.value} onChange={(event) => updateSharedField(group.group, field.key, event.target.value === '' ? '' : Number(event.target.value))} /><span>{group.unit === 'Inches' ? 'in' : 'cm'}</span></div></label>)}</div>
+              </section>
+              ))}
+            </div>
+          </article>
+        </section>
+
+        <section className="booking-section">
+          <div className="section-heading"><span>D</span><div><h3>Select Garments</h3><p>Choose one or multiple garment types.</p></div></div>
           <>{garmentsLoading && <p role="status">Loading garments...</p>}
           {garmentsError && <p role="alert">{garmentsError}</p>}
           {!garmentsLoading && !garmentsError && activeGarments.length === 0 &&
@@ -785,26 +805,6 @@ export default function Booking() {
             </button>
           })}</div>
           {selected.length > 0 && activeGarments.some(type => type.id === selected[selected.length - 1].garmentTypeId) && <button type="button" className="secondary add-garment-button" onClick={() => setSelected([...selected, ({...makeGarment(selected[selected.length - 1].garmentTypeId, activeGarments), unit: settings.measurementUnit, measurementVersionId: measurementBookVersionId})])}><Plus size={16} />Add Another Garment</button>}
-        </section>
-
-        <section className="booking-section">
-          <div className="section-heading"><span>D</span><div><h3>Shared Measurements</h3><p>Use this measurement book for any garments you select, or fill it in before choosing garments.</p></div></div>
-          <article className="measurement-card shared-measurements-card">
-            <div className="measurement-header"><div className="measurement-title"><div><strong>Body Measurements</strong><span>Upper and lower body measurements for this order</span></div></div></div>
-            <div className="measurement-body shared-measurements-body">
-              <div className="shared-book-toolbar">
-                <label>Measurement Type<select value={measurementGroups[0].mode} onChange={(event) => updateSharedSetting({ mode: event.target.value as MeasurementMode, unit: measurementGroups[0].unit })}><option>Normal</option><option>Sample</option></select></label>
-                <label>Measurement Unit<select value={measurementGroups[0].unit} onChange={(event) => updateSharedSetting({ mode: measurementGroups[0].mode, unit: event.target.value as MeasurementUnit })}><option>Inches</option><option>Centimeters</option></select></label>
-                {customerId && <label className="saved-body-version">Use a saved body measurement version<select value={measurementBookVersionId} onChange={(event) => applyMeasurementVersion(event.target.value)}><option value="">Enter shared measurements</option>{measurementVersions.filter((version) => version.customerId === customerId && version.garmentTypeId === 'body-measurements').map((version) => <option key={version.id} value={version.id}>Version {version.versionNumber} · {version.createdAt.slice(0, 10)}</option>)}</select></label>}
-              </div>
-              {measurementGroups.map((group) => (
-              <section className="shared-measurement-group" key={group.group}>
-                <div className="shared-measurement-heading"><div><strong>{group.group === 'upper' ? 'Upper Body' : 'Lower Body'}</strong><span>{group.garments.length ? `Shared by: ${group.garments.map((garment) => garment.name).join(', ')}` : 'Ready to use for matching garments'}</span></div></div>
-                <div className="measurement-fields">{group.fields.map((field) => <label key={field.key}>{field.label}<div className="unit-input"><input type="number" step="0.1" min="0" value={field.value} onChange={(event) => updateSharedField(group.group, field.key, event.target.value === '' ? '' : Number(event.target.value))} /><span>{group.unit === 'Inches' ? 'in' : 'cm'}</span></div></label>)}</div>
-              </section>
-              ))}
-            </div>
-          </article>
         </section>
 
         {selected.length > 0 && <section className="booking-section">

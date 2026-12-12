@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, CalendarDays, RotateCcw, Ruler, Search, UserRound } from 'lucide-react'
+import { ArrowRight, CalendarDays, Phone, RotateCcw, Ruler, Search, UserRound } from 'lucide-react'
 import { useApp } from '../context/appContext'
 import { formatDate } from '../utils/dates'
 
@@ -63,10 +63,14 @@ export default function Measurements() {
                 <article className="history-card" key={version.id}>
                   <header className="history-card-head">
                     <div className="history-card-title">
-                      <span className="measurement-card-icon"><Ruler size={17} /></span>
+                      <span className="history-customer-avatar" aria-hidden="true">
+                        {customer ? `${customer.firstName.charAt(0)}${customer.surname.charAt(0)}` : <UserRound size={18} />}
+                      </span>
                       <div className="history-card-heading">
-                        <strong>{version.garmentName}</strong>
-                        <span className="measurement-version">Version {version.versionNumber}</span>
+                        {customer
+                          ? <button type="button" className="history-customer-name" onClick={() => navigate(`/customers/${customer.id}`)}>{customer.firstName} {customer.surname}</button>
+                          : <strong>Customer unavailable</strong>}
+                        <span className="measurement-version">Body measurements · Version {version.versionNumber}</span>
                       </div>
                     </div>
                     <time className="measurement-date" dateTime={version.createdAt}>
@@ -74,8 +78,8 @@ export default function Measurements() {
                       {formatDate(version.createdAt)}
                     </time>
                     <div className="history-card-customer">
-                      <UserRound size={14} />
-                      {customer ? <button type="button" className="entity-link" onClick={() => navigate(`/customers/${customer.id}`)}>{customer.firstName} {customer.surname} · {customer.mobile}</button> : <span>Customer unavailable</span>}
+                      <Phone size={13} />
+                      {customer ? <span>{customer.mobile}</span> : <span>Customer record unavailable</span>}
                     </div>
                     <div className="measurement-tags">
                       <span>{version.mode}</span>
