@@ -7,7 +7,51 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useApp } from '../context/appContext'
 import { cuttingDateForDelivery, formatDate, formatDateTime, kolkataToday } from '../utils/dates'
 import { showToast } from '../utils/toast'
-import type { OrderStatus } from '../types'
+import type { Customer, Order, OrderStatus } from '../types'
+
+function orderDetailsText(order: Order, customer?: Customer): string {
+  const subtotal = order.garments.reduce((sum, garment) => sum + garment.quantity * garment.charge, 0)
+  const garmentLines = order.garments.map((garment) => (
+    `${garment.name}: ${garment.quantity} × ₹${garment.charge.toLocaleString('en-IN')} = ₹${(garment.quantity * garment.charge).toLocaleString('en-IN')}`
+  ))
+  const sharedFields = new Map<string, { label: string; value: number | ''; unit: string }>()
+  for (const garment of order.garments) {
+    const group = ['trouser', 'nada-pajama', 'elastic-trouser', 'pant'].includes(garment.garmentTypeId) ? 'lower' : 'upper'
+    for (const field of garment.fields) {
+      const key = field.key.includes(':') ? field.key : `${group}:${field.key}`
+      const existing = sharedFields.get(key)
+      if (!existing || (existing.value === '' && field.value !== '')) {
+        sharedFields.set(key, {
+          label: field.label.includes(' · ') ? field.label : `${group === 'upper' ? 'Upper Body' : 'Lower Body'} · ${field.label}`,
+          value: field.value,
+          unit: garment.unit === 'Inches' ? 'in' : 'cm',
+        })
+      }
+    }
+  }
+  const measurementLines = [...sharedFields.values()].map((field) => `${field.label}: ${field.value === '' ? '—' : field.value} ${field.unit}`)
+  return [
+    `${order.slipNumber} · Bill ${order.billBookNumber}`,
+    `${customer?.firstName ?? ''} ${customer?.surname ?? ''}`.trim(),
+    '',
+    'Garments',
+    ...order.garments.map((garment) => `${garment.name}: Qty ${garment.quantity}, ${garment.fitting}, ${garment.instructions || 'No special instructions'}`),
+    '',
+    'Billing',
+    ...garmentLines,
+    `Subtotal ₹${subtotal.toLocaleString('en-IN')}`,
+    `Discount ₹${order.payment.discount.toLocaleString('en-IN')}`,
+    `Total ₹${order.payment.total.toLocaleString('en-IN')}`,
+    `Advance ₹${order.payment.advance.toLocaleString('en-IN')}`,
+    `Balance ₹${order.payment.balance.toLocaleString('en-IN')}`,
+    '',
+    'Body Measurements',
+    ...measurementLines,
+    '',
+    'Payment history',
+    ...order.payment.history.map((payment) => `${payment.method} ₹${payment.amount} ${payment.reference}`),
+  ].join('\n')
+}
 
 function createdAtLabel(timestamp: string, bookingDate: string): string {
   const date = new Date(timestamp)
@@ -261,7 +305,7 @@ export default function Orders() {
         <div className="filter-row"><div className="search-box"><Search size={18} /><input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} placeholder="Customer, mobile, slip or bill number" /></div><select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}><option value="Active">Active Orders</option><option value="Delivered">Delivered Orders</option><option value="Cancelled">Cancelled Orders</option><option value="All">All Orders</option>{['Pending','In Progress','Ready'].map((item) => <option key={item}>{item}</option>)}</select><div className="date-filter"><CalendarDays size={17} /><input type="date" value={deliveryDate} onChange={(e) => { setDeliveryDate(e.target.value); setPage(1) }} /></div></div>
         <div className="table-wrap"><table><thead><tr><th>Slip / Bill</th><th>Customer</th><th>Garments</th><th>Booking / Created</th><th>Trial</th><th>Delivery</th><th>Status</th><th>Total / Balance</th><th>Actions</th></tr></thead><tbody>{visibleRows.map((order) => {
           const customer = customersById.get(order.customerId)!
-          return <tr key={order.id}><td><button type="button" className="entity-link" onClick={() => setPreview(`${order.slipNumber} · Bill ${order.billBookNumber}`)}>{order.slipNumber}</button><span className="cell-sub">Bill {order.billBookNumber || '—'}</span></td><td><button type="button" className="entity-link" onClick={() => navigate(`/customers/${order.customerId}`)}>{customer?.firstName} {customer?.surname}</button><span className="cell-sub">{customer?.mobile}</span></td><td>{order.garments.map((garment) => garment.name).join(', ')}</td><td><strong>{formatDate(order.bookingDate)}</strong><span className="cell-sub">{createdAtLabel(order.createdAt, order.bookingDate)}</span></td><td><input className="table-date" type="date" value={order.trialDate ?? ''} onChange={(e) => void saveOrder(order.id, { trialDate: e.target.value || null })} /></td><td><input className="table-date" type="date" value={order.deliveryDate} onChange={(e) => { const next = e.target.value; if (!next || next < order.bookingDate || (order.trialDate && next < order.trialDate)) { setSaveError('Enter a valid delivery date.'); return } const cuttingDate = cuttingDateForDelivery(next, settings.defaultCuttingDays); void saveOrder(order.id, { deliveryDate: next, cuttingDate }) }} /></td><td><div className="order-status-control"><select className={`status-select status-${order.status === 'In Progress' ? 'in-progress' : order.status.toLowerCase()}`} value={order.status} disabled={orderSaveStates[order.id] === 'saving'} onChange={(e) => void saveOrder(order.id, { status: e.target.value as OrderStatus })}>{['Pending','In Progress','Ready','Delivered','Cancelled'].map((item) => <option key={item}>{item}</option>)}</select>{orderSaveStates[order.id] && <span className={`order-save-state ${orderSaveStates[order.id]}`} role="status">{orderSaveStates[order.id] === 'saving' ? 'Saving…' : 'Saved'}</span>}</div></td><td><strong>₹{order.payment.total.toLocaleString('en-IN')}</strong><span className="cell-sub">Due ₹{order.payment.balance.toLocaleString('en-IN')}</span></td><td><div className="action-buttons"><button className="icon-button" title="View details" onClick={() => setPreview(`${order.slipNumber} · Bill ${order.billBookNumber}\n${customer?.firstName} ${customer?.surname}\n${order.garments.map((g) => `${g.name}: ${g.quantity} × ₹${g.charge}, ${g.fitting}, ${g.instructions || 'No special instructions'}\nMeasurements: ${g.fields.map((f) => `${f.label} ${f.value}${g.unit === 'Inches' ? ' in' : ' cm'}`).join(', ')}`).join('\n')}\nTotal ₹${order.payment.total}, Discount ₹${order.payment.discount}, Advance ₹${order.payment.advance}, Balance ₹${order.payment.balance}\nPayment history:\n${order.payment.history.map((payment) => `${payment.method} ₹${payment.amount} ${payment.reference}`).join('\n')}`)}><Eye size={16} /></button><button
+          return <tr key={order.id}><td><button type="button" className="entity-link" onClick={() => setPreview(`${order.slipNumber} · Bill ${order.billBookNumber}`)}>{order.slipNumber}</button><span className="cell-sub">Bill {order.billBookNumber || '—'}</span></td><td><button type="button" className="entity-link" onClick={() => navigate(`/orders/${order.id}/bill`)}>{customer?.firstName} {customer?.surname}</button><span className="cell-sub">{customer?.mobile}</span></td><td>{order.garments.map((garment) => garment.name).join(', ')}</td><td><strong>{formatDate(order.bookingDate)}</strong><span className="cell-sub">{createdAtLabel(order.createdAt, order.bookingDate)}</span></td><td><input className="table-date" type="date" value={order.trialDate ?? ''} onChange={(e) => void saveOrder(order.id, { trialDate: e.target.value || null })} /></td><td><input className="table-date" type="date" value={order.deliveryDate} onChange={(e) => { const next = e.target.value; if (!next || next < order.bookingDate || (order.trialDate && next < order.trialDate)) { setSaveError('Enter a valid delivery date.'); return } const cuttingDate = cuttingDateForDelivery(next, settings.defaultCuttingDays); void saveOrder(order.id, { deliveryDate: next, cuttingDate }) }} /></td><td><div className="order-status-control"><select className={`status-select status-${order.status === 'In Progress' ? 'in-progress' : order.status.toLowerCase()}`} value={order.status} disabled={orderSaveStates[order.id] === 'saving'} onChange={(e) => void saveOrder(order.id, { status: e.target.value as OrderStatus })}>{['Pending','In Progress','Ready','Delivered','Cancelled'].map((item) => <option key={item}>{item}</option>)}</select>{orderSaveStates[order.id] && <span className={`order-save-state ${orderSaveStates[order.id]}`} role="status">{orderSaveStates[order.id] === 'saving' ? 'Saving…' : 'Saved'}</span>}</div></td><td><strong>₹{order.payment.total.toLocaleString('en-IN')}</strong><span className="cell-sub">Due ₹{order.payment.balance.toLocaleString('en-IN')}</span></td><td><div className="action-buttons"><button className="icon-button" title="View details" onClick={() => setPreview(orderDetailsText(order, customer))}><Eye size={16} /></button><button
   className="icon-button"
   title="Send receipt via WhatsApp"
   aria-label="Send receipt via WhatsApp"

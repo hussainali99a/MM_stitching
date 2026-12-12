@@ -126,6 +126,7 @@ import {
   UserPlus,
   Users,
   ClipboardList,
+  Receipt,
   BadgeCheck,
   CalendarDays,
   Ruler,
@@ -148,6 +149,7 @@ const navItems = [
   { to: '/booking', label: 'New Booking', icon: UserPlus },
   { to: '/customers', label: 'Customers', icon: Users },
   { to: '/orders', label: 'Orders', icon: ClipboardList },
+  { to: '/bills', label: 'Bills', icon: Receipt },
   { to: '/paid-customers', label: 'Paid Customers', icon: BadgeCheck },
   { to: '/cutting', label: 'Daily Cutting', icon: CalendarDays },
   { to: '/measurements', label: 'Measurements', icon: Ruler },
@@ -160,6 +162,7 @@ const titles: Record<string, string> = {
   '/booking': 'New Booking',
   '/customers': 'Customers',
   '/orders': 'Orders',
+  '/bills': 'Bills',
   '/paid-customers': 'Paid Customers',
   '/cutting': 'Daily Cutting Schedule',
   '/measurements': 'Measurements',
@@ -188,7 +191,9 @@ export default function AppLayout() {
 
   const title = location.pathname.startsWith('/customers/')
     ? 'Customer Profile'
-    : titles[location.pathname] || 'M.M Stitching'
+    : location.pathname.startsWith('/orders/') && location.pathname.endsWith('/bill')
+      ? 'Order Bill'
+      : titles[location.pathname] || 'M.M Stitching'
 
   // Keep the selected theme applied.
   useLayoutEffect(() => {

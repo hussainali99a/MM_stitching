@@ -19,6 +19,7 @@ import {
   type BusinessData,
   type CustomerUpdate,
   type MeasurementCustomerInput,
+  type SharedMeasurementBookInput,
   type ShopRole,
 } from '../services/businessData'
 
@@ -107,9 +108,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const saveMeasurements = useCallback(async (
     customer: MeasurementCustomerInput,
     garments: OrderGarment[],
+    sharedMeasurements?: SharedMeasurementBookInput,
   ): Promise<string[]> => {
     if (!shopId) throw new Error('No active shop is available for this account.')
-    const versionIds = await saveMeasurementSet(shopId, customer, garments)
+    const versionIds = await saveMeasurementSet(shopId, customer, garments, sharedMeasurements)
     await reload()
     return versionIds
   }, [shopId, reload])

@@ -7,12 +7,10 @@ import { Check, ChevronDown, ChevronUp, Plus, Search, Trash2, Save, User } from 
 import { useApp } from '../context/appContext'
 import { getSupabaseClient } from '../lib/supabase'
 import DatePicker from '../components/DatePicker'
-import { GARMENTS } from '../config/garments'
 import { addDays, kolkataToday } from '../utils/dates'
 import { combinedRate, baseRate, customizationLines, cents } from '../utils/customizationCharges'
-import { calculateBalance } from '../utils/money'
 import { showToast } from '../utils/toast'
-import type { Fitting, MeasurementField, MeasurementMode, MeasurementUnit, MeasurementVersion, OrderGarment } from '../types'
+import type { Fitting, MeasurementField, MeasurementMode, MeasurementUnit, OrderGarment } from '../types'
 
 interface DraftGarment {
   id: string
@@ -40,8 +38,27 @@ interface DraftGarment {
   customName: string
 }
 
+type SharedMeasurementGroup = 'upper' | 'lower'
+
+const SHARED_BODY_FIELDS: Record<SharedMeasurementGroup, string[]> = {
+  upper: ['Length', 'Chest', 'Shoulders', 'Stomach', 'Daman', 'Sleeve Length', 'Sleeve Monde', 'Neck', 'Waist'],
+  lower: ['Length', 'Thigh', 'Bottom', 'Waist', 'Hip', 'Knee'],
+}
+
+interface SharedMeasurementDraft {
+  mode: MeasurementMode
+  unit: MeasurementUnit
+  fields: MeasurementField[]
+}
+
 function normalizeMobile(value: string | null | undefined): string {
   return (value ?? '').replace(/\D/g, '').slice(0, 10)
+}
+
+function measurementGroupFor(garmentTypeId: string): 'upper' | 'lower' {
+  return ['trouser', 'nada-pajama', 'elastic-trouser', 'pant'].includes(garmentTypeId)
+    ? 'lower'
+    : 'upper'
 }
 
 function makeGarment(typeId: string, categories: GarmentType[]): DraftGarment {
@@ -65,32 +82,7 @@ function makeGarment(typeId: string, categories: GarmentType[]): DraftGarment {
     cuttingStatus: 'Pending',
     cuttingScheduled: true,
     measurementVersionId: '',
-    expanded: true,
-    customName: '',
-  }
-}
-
-function makeDraftFromVersion(version: MeasurementVersion): DraftGarment {
-  const garmentType = GARMENTS.find((item) => item.id === version.garmentTypeId)
-  return {
-    id: `saved-${version.id}`,
-    garmentTypeId: version.garmentTypeId,
-    name: version.garmentName,
-    quantity: 1,
-    charge: garmentType?.charge ?? 0,
-    mode: version.mode,
-    unit: version.unit,
-    fields: version.fields.map((field) => ({ ...field })),
-    fitting: 'Medium Fit',
-    instructions: '',
-    buttonOption: undefined,
-    makkhi: false,
-    embroidery: false,
-    customizationNotes: '',
-    cuttingStatus: 'Pending',
-    cuttingScheduled: true,
-    measurementVersionId: version.id,
-    expanded: true,
+    expanded: false,
     customName: '',
   }
 }
@@ -108,7 +100,13 @@ function reuseGarment(garment: OrderGarment): DraftGarment {
     additionalCharge: garment.additionalCharge,
     mode: garment.mode,
     unit: garment.unit,
-    fields: garment.fields.map((field) => ({ ...field })),
+    fields: garment.fields
+      .filter((field) => !field.key.includes(':') || field.key.startsWith(`${measurementGroupFor(garment.garmentTypeId)}:`))
+      .map((field) => ({
+        ...field,
+        key: field.key.replace(/^(upper|lower):/, ''),
+        label: field.label.replace(/^(Upper|Lower) Body · /, ''),
+      })),
     fitting: garment.fitting,
     instructions: garment.instructions,
     buttonOption: garment.buttonOption,
@@ -118,7 +116,7 @@ function reuseGarment(garment: OrderGarment): DraftGarment {
     cuttingStatus: 'Pending',
     cuttingScheduled: garment.cuttingScheduled,
     measurementVersionId: garment.measurementVersionId,
-    expanded: true,
+    expanded: false,
     customName: garment.garmentTypeId === 'other' ? garment.name : '',
   }
 }
@@ -202,19 +200,28 @@ export default function Booking() {
   const [bookingDate, setBookingDate] = useState(initialToday)
   const [deliveryDate, setDeliveryDate] = useState(addDays(initialToday, settings.defaultDeliveryDays))
   const [manualSlipNumber, setManualSlipNumber] = useState('')
+  const requestedMeasurementVersion = measurementVersions.find((version) => (
+    version.id === params.get('measurementVersion') && version.customerId === customerId
+  ))
   const [selected, setSelected] = useState<DraftGarment[]>(() => {
-    const savedVersion = measurementVersions.find((version) => (
-      version.id === params.get('measurementVersion') && version.customerId === customerId
-    ))
-    if (savedVersion) return [makeDraftFromVersion(savedVersion)]
+    if (requestedMeasurementVersion) return []
     if (!customerId || params.get('reuse') !== '1') return []
     const previous = [...orders]
       .filter((order) => order.customerId === customerId && (!params.get('order') || order.id === params.get('order')))
       .sort((a, b) => b.bookingDate.localeCompare(a.bookingDate))[0]
     return previous?.garments.map(reuseGarment) ?? []
   })
-  const [advance, setAdvance] = useState<number | ''>('')
-  const [discount, setDiscount] = useState<number | ''>(0)
+  const [measurementBookVersionId, setMeasurementBookVersionId] = useState(requestedMeasurementVersion?.id ?? '')
+  const [measurementBook, setMeasurementBook] = useState<Partial<Record<SharedMeasurementGroup, SharedMeasurementDraft>>>(() => {
+    if (!requestedMeasurementVersion) return {}
+    const fieldsForGroup = (group: SharedMeasurementGroup) => requestedMeasurementVersion.fields
+      .filter((field) => field.key.startsWith(`${group}:`))
+      .map((field) => ({ ...field, key: field.key.slice(group.length + 1), label: field.label.replace(/^(Upper|Lower) Body · /, '') }))
+    return {
+      upper: { mode: requestedMeasurementVersion.mode, unit: requestedMeasurementVersion.unit, fields: fieldsForGroup('upper') },
+      lower: { mode: requestedMeasurementVersion.mode, unit: requestedMeasurementVersion.unit, fields: fieldsForGroup('lower') },
+    }
+  })
   const [errors, setErrors] = useState<string[]>([])
   const [feedback, setFeedback] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -298,15 +305,129 @@ export default function Booking() {
   const total = selected.reduce((sum, garment) => (
     sum + cents(combinedRate(garment)) * garment.quantity
   ), 0) / 100
-  const advanceNumber = typeof advance === 'number' ? Math.round(advance * 100) / 100 : 0
-  const discountNumber = typeof discount === 'number' ? Math.round(discount * 100) / 100 : 0
+  const advanceNumber = 0
+  const discountNumber = 0
   const netTotal = total - discountNumber
-  const balance = calculateBalance(total, discountNumber, advanceNumber)
-  const paymentStatus = netTotal === 0 ? 'Paid' : balance === 0 ? 'Paid' : advanceNumber > 0 ? 'Partial' : 'Pending'
+  const bodyMeasurementMode = measurementBook.upper?.mode ?? selected[0]?.mode ?? 'Normal'
+  const bodyMeasurementUnit = measurementBook.upper?.unit ?? selected[0]?.unit ?? settings.measurementUnit
+  const measurementGroups = (['upper', 'lower'] as const).map((group) => {
+    const garments = selected.filter((garment) => measurementGroupFor(garment.garmentTypeId) === group)
+    const fieldKeys = SHARED_BODY_FIELDS[group]
+    const fields = fieldKeys.map((key) => {
+      const sources = garments.flatMap((garment) => garment.fields.filter((field) => field.key === key))
+      const bookValue = measurementBook[group]?.fields.find((field) => field.key === key)
+      return {
+        key,
+        label: key,
+        value: bookValue?.value ?? sources.find((field) => field.value !== '')?.value ?? '',
+      }
+    })
+    return {
+      group,
+      garments,
+      fields,
+      mode: bodyMeasurementMode,
+      unit: bodyMeasurementUnit,
+    }
+  })
+  const sharedMeasurementFields = measurementGroups.flatMap((group) => group.fields.map((field) => ({
+    ...field,
+    key: `${group.group}:${field.key}`,
+    label: `${group.group === 'upper' ? 'Upper Body' : 'Lower Body'} · ${field.label}`,
+  })))
+  const sharedMeasurementBook = {
+    mode: bodyMeasurementMode,
+    unit: bodyMeasurementUnit,
+    fields: sharedMeasurementFields,
+  }
+
+  function garmentWithSharedMeasurements(garment: DraftGarment): DraftGarment {
+    const group = measurementGroups.find((item) => item.group === measurementGroupFor(garment.garmentTypeId))
+    if (!group) return garment
+    return {
+      ...garment,
+      mode: bodyMeasurementMode,
+      unit: bodyMeasurementUnit,
+      measurementVersionId: measurementBookVersionId,
+      fields: sharedMeasurementFields,
+    }
+  }
+
+  function updateSharedField(group: 'upper' | 'lower', fieldKey: string, value: number | '') {
+    setMeasurementBookVersionId('')
+    const currentGroup = measurementGroups.find((item) => item.group === group)
+    if (currentGroup) {
+      setMeasurementBook((current) => ({
+        ...current,
+        [group]: {
+          mode: current[group]?.mode ?? currentGroup.mode,
+          unit: current[group]?.unit ?? currentGroup.unit,
+          fields: currentGroup.fields.map((field) => field.key === fieldKey ? { ...field, value } : field),
+        },
+      }))
+    }
+    setSelected((current) => current.map((garment) => ({
+      ...garment,
+      measurementVersionId: '',
+      ...(measurementGroupFor(garment.garmentTypeId) === group
+        ? { fields: garment.fields.map((field) => field.key === fieldKey ? { ...field, value } : field) }
+        : {}),
+    })))
+  }
+
+  function updateSharedSetting(patch: Pick<DraftGarment, 'mode' | 'unit'>) {
+    setMeasurementBookVersionId('')
+    setMeasurementBook((current) => ({
+      ...current,
+      upper: { ...current.upper, mode: patch.mode, unit: patch.unit, fields: current.upper?.fields ?? measurementGroups.find((item) => item.group === 'upper')?.fields ?? [] },
+      lower: { ...current.lower, mode: patch.mode, unit: patch.unit, fields: current.lower?.fields ?? measurementGroups.find((item) => item.group === 'lower')?.fields ?? [] },
+    }))
+    setSelected((current) => current.map((garment) => ({ ...garment, ...patch, measurementVersionId: '' })))
+  }
+
+  function applyMeasurementVersion(versionId: string) {
+    const version = measurementVersions.find((item) => item.id === versionId && item.customerId === customerId)
+    setMeasurementBookVersionId(version?.id ?? '')
+    if (!version) {
+      setSelected((current) => current.map((garment) => ({ ...garment, measurementVersionId: '' })))
+      return
+    }
+    const nextBook = {} as Record<SharedMeasurementGroup, SharedMeasurementDraft>
+    for (const group of ['upper', 'lower'] as const) {
+      const currentGroup = measurementGroups.find((item) => item.group === group)
+      if (!currentGroup) continue
+      nextBook[group] = {
+        mode: version.mode,
+        unit: version.unit,
+        fields: currentGroup.fields.map((field) => ({
+          ...field,
+          value: version.fields.find((saved) => saved.key === `${group}:${field.key}`)?.value
+            ?? version.fields.find((saved) => saved.key === field.key)?.value
+            ?? '',
+        })),
+      }
+    }
+    setMeasurementBook(nextBook)
+    setSelected((current) => current.map((garment) => {
+      const group = measurementGroupFor(garment.garmentTypeId)
+      return {
+        ...garment,
+        mode: version.mode,
+        unit: version.unit,
+        measurementVersionId: version.id,
+        fields: garment.fields.map((field) => ({
+          ...field,
+          value: nextBook[group].fields.find((shared) => shared.key === field.key)?.value ?? field.value,
+        })),
+      }
+    }))
+  }
 
   function selectCustomer(id: string) {
     if (id !== customerId) {
       setSelected([])
+      setMeasurementBookVersionId('')
+      setMeasurementBook({})
       setFeedback('')
       setErrors([])
     }
@@ -317,7 +438,7 @@ export default function Booking() {
   function toggleGarment(typeId: string) {
     const existing = selected.find((item) => item.garmentTypeId === typeId)
     if (existing) setSelected(selected.filter((item) => item.id !== existing.id))
-    else setSelected([...selected, ({...makeGarment(typeId, activeGarments), unit: settings.measurementUnit})])
+    else setSelected([...selected, ({...makeGarment(typeId, activeGarments), unit: settings.measurementUnit, measurementVersionId: measurementBookVersionId})])
   }
 
   function updateGarment(id: string, patch: Partial<DraftGarment>) {
@@ -357,18 +478,23 @@ export default function Booking() {
           mobile: normalizeMobile(resolvedMobile),
           address: resolvedAddress,
         },
-        selected.map((garment) => ({
-          ...garment,
-          name: garment.garmentTypeId === 'other' && garment.customName.trim()
-            ? garment.customName.trim()
-            : garment.name,
-        })),
+        selected.map((source) => {
+          const garment = garmentWithSharedMeasurements(source)
+          return {
+            ...garment,
+            name: garment.garmentTypeId === 'other' && garment.customName.trim()
+              ? garment.customName.trim()
+              : garment.name,
+          }
+        }),
+        sharedMeasurementBook,
       )
       setSelected((current) => current.map((garment, index) => ({
         ...garment,
         measurementVersionId: savedIds[index],
       })))
-      showToast('Measurement versions saved successfully. Earlier versions are preserved.')
+      setMeasurementBookVersionId(savedIds[0] ?? '')
+      showToast('Body measurement version saved successfully. Earlier versions are preserved.')
       navigate('/measurements')
     } catch (saveError) {
       const message = saveError instanceof Error ? saveError.message : 'Measurements could not be saved.'
@@ -470,7 +596,9 @@ export default function Booking() {
       return
     }
 
-    const orderGarments: OrderGarment[] = selected.map((item) => ({
+    const orderGarments: OrderGarment[] = selected.map((source) => {
+      const item = garmentWithSharedMeasurements(source)
+      return ({
       id: item.id,
       garmentTypeId: item.garmentTypeId,
       name: item.garmentTypeId === 'other' && item.customName.trim() ? item.customName.trim() : item.name,
@@ -492,7 +620,8 @@ export default function Booking() {
       cuttingStatus: 'Pending',
       cuttingScheduled: true,
       measurementVersionId: item.measurementVersionId,
-    }))
+      })
+    })
 
     setSubmitting(true)
     setErrors([])
@@ -521,6 +650,7 @@ export default function Booking() {
         trialDate: null,
         urgent: false,
         garments: orderGarments,
+        sharedMeasurements: sharedMeasurementBook,
         discount: discountNumber,
         advance: advanceNumber,
         idempotencyKey: bookingIdempotencyKey,
@@ -651,63 +781,66 @@ export default function Booking() {
       event.currentTarget.src = '/garments/other.webp'
     }
   }}
-/><strong>{type.name}</strong><span className="garment-price">₹{type.charge.toLocaleString('en-IN')}</span>
+/><strong>{type.name}</strong>
             </button>
           })}</div>
-          {selected.length > 0 && activeGarments.some(type => type.id === selected[selected.length - 1].garmentTypeId) && <button type="button" className="secondary add-garment-button" onClick={() => setSelected([...selected, ({...makeGarment(selected[selected.length - 1].garmentTypeId, activeGarments), unit: settings.measurementUnit})])}><Plus size={16} />Add Another Garment</button>}
+          {selected.length > 0 && activeGarments.some(type => type.id === selected[selected.length - 1].garmentTypeId) && <button type="button" className="secondary add-garment-button" onClick={() => setSelected([...selected, ({...makeGarment(selected[selected.length - 1].garmentTypeId, activeGarments), unit: settings.measurementUnit, measurementVersionId: measurementBookVersionId})])}><Plus size={16} />Add Another Garment</button>}
+        </section>
+
+        <section className="booking-section">
+          <div className="section-heading"><span>D</span><div><h3>Shared Measurements</h3><p>Use this measurement book for any garments you select, or fill it in before choosing garments.</p></div></div>
+          <article className="measurement-card shared-measurements-card">
+            <div className="measurement-header"><div className="measurement-title"><div><strong>Body Measurements</strong><span>Upper and lower body measurements for this order</span></div></div></div>
+            <div className="measurement-body shared-measurements-body">
+              <div className="shared-book-toolbar">
+                <label>Measurement Type<select value={measurementGroups[0].mode} onChange={(event) => updateSharedSetting({ mode: event.target.value as MeasurementMode, unit: measurementGroups[0].unit })}><option>Normal</option><option>Sample</option></select></label>
+                <label>Measurement Unit<select value={measurementGroups[0].unit} onChange={(event) => updateSharedSetting({ mode: measurementGroups[0].mode, unit: event.target.value as MeasurementUnit })}><option>Inches</option><option>Centimeters</option></select></label>
+                {customerId && <label className="saved-body-version">Use a saved body measurement version<select value={measurementBookVersionId} onChange={(event) => applyMeasurementVersion(event.target.value)}><option value="">Enter shared measurements</option>{measurementVersions.filter((version) => version.customerId === customerId && version.garmentTypeId === 'body-measurements').map((version) => <option key={version.id} value={version.id}>Version {version.versionNumber} · {version.createdAt.slice(0, 10)}</option>)}</select></label>}
+              </div>
+              {measurementGroups.map((group) => (
+              <section className="shared-measurement-group" key={group.group}>
+                <div className="shared-measurement-heading"><div><strong>{group.group === 'upper' ? 'Upper Body' : 'Lower Body'}</strong><span>{group.garments.length ? `Shared by: ${group.garments.map((garment) => garment.name).join(', ')}` : 'Ready to use for matching garments'}</span></div></div>
+                <div className="measurement-fields">{group.fields.map((field) => <label key={field.key}>{field.label}<div className="unit-input"><input type="number" step="0.1" min="0" value={field.value} onChange={(event) => updateSharedField(group.group, field.key, event.target.value === '' ? '' : Number(event.target.value))} /><span>{group.unit === 'Inches' ? 'in' : 'cm'}</span></div></label>)}</div>
+              </section>
+              ))}
+            </div>
+          </article>
         </section>
 
         {selected.length > 0 && <section className="booking-section">
-          <div className="section-heading"><span>D</span><div><h3>Garment Measurements</h3><p>Independent measurements for each selected garment.</p></div></div>
-          <div className="measurement-list">{selected.map((garment) => (
-            <article className="measurement-card" key={garment.id}>
-              <div className="measurement-header"><div className="measurement-title"><GarmentIllustration id={garment.garmentTypeId} /><div><strong>{garment.garmentTypeId === 'other' && garment.customName ? garment.customName : garment.name}</strong><span>{garment.unit} · {garment.mode} measurement</span></div></div><button type="button" className="icon-button" onClick={() => updateGarment(garment.id, { expanded: !garment.expanded })} aria-label={garment.expanded ? 'Collapse garment' : 'Expand garment'}>{garment.expanded ? <ChevronUp /> : <ChevronDown />}</button></div>
-              {garment.expanded && <div className="measurement-body">
+          <div className="section-heading"><span>E</span><div><h3>Garment Details</h3><p>Set quantity, fit, and instructions for each selected garment.</p></div></div>
+          <article className="measurement-card garment-details-card">
+            <div className="measurement-header"><div className="measurement-title"><div><strong>Selected Garments</strong><span>{selected.length} garment{selected.length === 1 ? '' : 's'} in this order</span></div></div></div>
+            <div className="measurement-body garment-details-body">
+              <div className="garment-bill-columns"><span>Garment</span><span>Quantity</span><span>Options</span></div>
+              <div className="measurement-list">{selected.map((garment) => (
+            <div className="garment-detail-item" key={garment.id}>
+              <div className="garment-bill-row">
+                <div className="garment-bill-name"><GarmentIllustration id={garment.garmentTypeId} /><strong>{garment.garmentTypeId === 'other' && garment.customName ? garment.customName : garment.name}</strong></div>
+                <label className="garment-quantity"><input aria-label={`${garment.name} quantity`} type="number" min="1" step="1" value={garment.quantity} onChange={(event) => updateGarment(garment.id, { quantity: Number(event.target.value) })} /></label>
+                <div className="garment-bill-actions"><button type="button" className="secondary garment-details-toggle" onClick={() => updateGarment(garment.id, { expanded: !garment.expanded })}>{garment.expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}{garment.expanded ? 'Hide details' : 'Details'}</button><button type="button" className="icon-button" title={`Remove ${garment.name}`} aria-label={`Remove ${garment.name}`} onClick={() => setSelected(selected.filter((item) => item.id !== garment.id))}><Trash2 size={16} /></button></div>
+              </div>
+              {garment.expanded && <div className="garment-detail-options">
                 {garment.garmentTypeId === 'other' && <label className="wide-field">Custom garment name<input value={garment.customName} onChange={(e) => updateGarment(garment.id, { customName: e.target.value })} placeholder="Enter garment name" /></label>}
-                {customerId && <label className="wide-field">Use a saved measurement version<select value={garment.measurementVersionId} onChange={(e) => {
-                  const version = measurementVersions.find((item) => item.id === e.target.value)
-                  updateGarment(garment.id, version ? {
-                    measurementVersionId: version.id,
-                    mode: version.mode,
-                    unit: version.unit,
-                    fields: version.fields.map((field) => ({ ...field })),
-                  } : { measurementVersionId: '' })
-                }}><option value="">Enter a new measurement</option>{measurementVersions.filter((version) => version.customerId === customerId && version.garmentTypeId === garment.garmentTypeId).map((version) => <option key={version.id} value={version.id}>Version {version.versionNumber} · {version.createdAt}</option>)}</select></label>}
-                <div className="form-grid four">
-                  <label>Quantity<input type="number" min="1" step="1" value={garment.quantity} onChange={(e) => updateGarment(garment.id, { quantity: Number(e.target.value) })} /></label>
-                  <label>Measurement Type<select value={garment.mode} onChange={(e) => updateGarment(garment.id, { mode: e.target.value as MeasurementMode })}><option>Normal</option><option>Sample</option></select></label>
-                  <label>Measurement Unit<select value={garment.unit} onChange={(e) => updateGarment(garment.id, { unit: e.target.value as MeasurementUnit })}><option>Inches</option><option>Centimeters</option></select></label>
-                  <label>Stitching Charge (₹)<input type="number" min="0" step="0.01" value={garment.charge} onChange={(e) => updateGarment(garment.id, { charge: Math.round(Number(e.target.value) * 100) / 100 })} /></label>
-                </div>
                 {(garment.garmentTypeId === 'kurta' || garment.garmentTypeId === 'pathani') && <fieldset className="button-options"><legend>{garment.garmentTypeId === 'kurta' ? 'Button Option' : 'Button Option'}</legend>{(garment.garmentTypeId === 'kurta' ? ['Normal Button','Fancy Button'] : ['Normal Button','Clip Button']).map((option) => <button type="button" key={option} className={garment.buttonOption === option ? 'option active' : 'option'} onClick={() => updateGarment(garment.id, { buttonOption: option as DraftGarment['buttonOption'] })}>{option}</button>)}</fieldset>}
-                <fieldset className="fitting-options"><legend>Fitting Preference</legend>{(['Slim Fit','Medium Fit','Loose Fit'] as Fitting[]).map((fit) => <button type="button" key={fit} className={garment.fitting === fit ? 'option active' : 'option'} onClick={() => updateGarment(garment.id, { fitting: fit })}>{fit}</button>)}</fieldset>
                 <fieldset className="mm-custom-charges"><legend>Garment Customizations (per garment)</legend>
                   <div className="custom-charge-stack">
                     <label>Makkhi type<select value={garment.woolMakkhi ? 'wool' : garment.makkhi ? 'normal' : 'none'} onChange={e => updateGarment(garment.id, { makkhi: e.target.value === 'normal', woolMakkhi: e.target.value === 'wool', makkhiCharge: e.target.value === 'wool' ? 550 : e.target.value === 'normal' ? 450 : 0 })}><option value="none">None</option><option value="normal">Makkhi</option><option value="wool">Wool Makkhi</option></select></label>
-                    {(garment.makkhi || garment.woolMakkhi) && <label>Makkhi charge (₹)<input type="number" min="0" step="0.01" value={garment.makkhiCharge ?? 0} onChange={e => updateGarment(garment.id, { makkhiCharge: Number(e.target.value) })} /></label>}
                   </div>
                   <label className="remember custom-charge-toggle"><input type="checkbox" checked={garment.embroidery} onChange={e => updateGarment(garment.id, { embroidery: e.target.checked })} /><span>Embroidery</span></label>
-                  <div className="custom-charge-stack">
-                    {garment.embroidery && <label>Embroidery charge (₹)<input type="number" min="0" step="0.01" value={garment.embroideryCharge ?? 0} onChange={e => updateGarment(garment.id, { embroideryCharge: Number(e.target.value) })} /></label>}
-                    <label>Other additional charges (₹)<input type="number" min="0" step="0.01" value={garment.additionalCharge ?? 0} onChange={e => updateGarment(garment.id, { additionalCharge: Number(e.target.value) })} /></label>
-                  </div>
                 </fieldset>
                 {garment.mode === 'Sample' && garment.garmentTypeId === 'kurta' ? <><KurtaDiagram /><p className="diagram-note">Diagram positions and tailoring terminology require client verification before production use.</p></> : null}
-                <div className="measurement-fields">{garment.fields.map((field, index) => <label key={field.key}>{field.label}<div className="unit-input"><input type="number" step="0.1" min="0" value={field.value} onChange={(e) => { const fields = [...garment.fields]; fields[index] = { ...field, value: e.target.value === '' ? '' : Number(e.target.value) }; updateGarment(garment.id, { fields }) }} /><span>{garment.unit === 'Inches' ? 'in' : 'cm'}</span></div></label>)}</div>
                 <label className="wide-field">Description / Special Instructions<textarea rows={3} value={garment.instructions} onChange={(e) => updateGarment(garment.id, { instructions: e.target.value })} placeholder="Collar, pockets, sleeve changes, or other requirements" /></label>
                 <label className="wide-field">Additional Customization Notes<textarea rows={2} value={garment.customizationNotes} onChange={(e) => updateGarment(garment.id, { customizationNotes: e.target.value })} placeholder="Makkhi or embroidery placement and details" /></label>
-                <button type="button" className="remove-button" onClick={() => setSelected(selected.filter((item) => item.id !== garment.id))}><Trash2 size={16} />Remove Garment</button>
               </div>}
-            </article>
+            </div>
           ))}</div>
+            </div>
+          </article>
         </section>}
 
-        <section className="booking-section">
-          <div className="section-heading"><span>E</span><div><h3>Billing & Payment</h3><p>All amounts are in Indian Rupees.</p></div></div>
-          <div className="billing-layout">
-            <div className="order-summary">{selected.map((garment) => <div className="summary-line" key={garment.id}><div><strong>{garment.garmentTypeId === 'other' && garment.customName ? garment.customName : garment.name}</strong><span>Qty {garment.quantity} × ₹{garment.charge.toLocaleString('en-IN')}</span>{customizationLines(garment).map(l => <span key={l.name}>{l.name}: {garment.quantity} × ₹{l.rate.toLocaleString('en-IN')} = ₹{(cents(l.rate)*garment.quantity/100).toLocaleString('en-IN')}</span>)}</div><strong>₹{(cents(combinedRate(garment)) * garment.quantity / 100).toLocaleString('en-IN')}</strong></div>)}{selected.length === 0 && <div className="empty-inline">No garments selected.</div>}</div>
-            <div className="payment-summary"><div><span>Subtotal</span><strong>₹{total.toLocaleString('en-IN')}</strong></div><label>Discount<div className="currency-input"><span>₹</span><input type="number" min="0" max={total} step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value === '' ? '' : Math.round(Number(e.target.value) * 100) / 100)} /></div></label><div><span>Total After Discount</span><strong>₹{netTotal.toLocaleString('en-IN')}</strong></div><label>Advance Payment<div className="currency-input"><span>₹</span><input type="number" min="0" max={netTotal} step="0.01" value={advance} onChange={(e) => setAdvance(e.target.value === '' ? '' : Math.round(Number(e.target.value) * 100) / 100)} /></div></label><div><span>Remaining Balance</span><strong>₹{balance.toLocaleString('en-IN')}</strong></div><div><span>Payment Status</span><span className={`status ${paymentStatus === 'Paid' ? 'green' : paymentStatus === 'Partial' ? 'amber' : 'gray'}`}>{paymentStatus}</span></div></div>
-          </div>
+        <section className="booking-section booking-billing-note">
+          <p>Billing details are available in Orders after the booking is saved.</p>
         </section>
         <div className="booking-actions"><button type="button" className="secondary" onClick={() => void saveMeasurementDrafts()} disabled={submitting}><Save size={17} />Save Measurements Only</button><button type="button" className="secondary" onClick={() => setFeedback('Select a new measurement set and save it to create a new historical version.')}><User size={17} />Update Measurements</button><button type="button" className="secondary" onClick={() => navigate('/orders')}>Cancel</button><button type="submit" className="primary" disabled={submitting}><Save size={17} />{submitting ? 'Saving…' : 'Save Complete Order'}</button></div>
       </form>

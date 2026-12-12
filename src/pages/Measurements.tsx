@@ -33,9 +33,9 @@ export default function Measurements() {
     <div className="page">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">Independent records</span>
+          <span className="eyebrow">Body measurement book</span>
           <h2>Measurements</h2>
-          <p className="measurements-description">Browse saved measurement sets and reuse them for future bookings.</p>
+          <p className="measurements-description">Each saved version contains the customer’s shared upper and lower body measurements.</p>
         </div>
       </div>
       <section className="panel measurements-panel">

@@ -1,6 +1,6 @@
 import { createContext, useContext, type Dispatch, type SetStateAction } from 'react'
 import type { Customer, MeasurementVersion, Order, OrderGarment, ShopSettings } from '../types'
-import type { BookingInput, CustomerUpdate, MeasurementCustomerInput, ShopRole } from '../services/businessData'
+import type { BookingInput, CustomerUpdate, MeasurementCustomerInput, SharedMeasurementBookInput, ShopRole } from '../services/businessData'
 
 export interface AppContextValue {
   customers: Customer[]
@@ -15,7 +15,7 @@ export interface AppContextValue {
   refreshVersion: number
   reload: () => Promise<void>
   saveBooking: (input: BookingInput) => Promise<string>
-  saveMeasurements: (customer: MeasurementCustomerInput, garments: OrderGarment[]) => Promise<string[]>
+  saveMeasurements: (customer: MeasurementCustomerInput, garments: OrderGarment[], sharedMeasurements?: SharedMeasurementBookInput) => Promise<string[]>
   updateCustomer: (customerId: string, changes: CustomerUpdate) => Promise<void>
   recordPayment: (invoiceId: string, amount: number, method: string, reference: string, idempotencyKey: string) => Promise<void>
   updateOrder: (orderId: string, changes: Partial<Pick<Order, 'status' | 'deliveryDate' | 'trialDate' | 'cuttingDate'>>) => Promise<void>

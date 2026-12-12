@@ -3,6 +3,8 @@ import type {
   CuttingStatus,
   Customer,
   MeasurementField,
+  MeasurementMode,
+  MeasurementUnit,
   MeasurementVersion,
   Order,
   OrderGarment,
@@ -26,6 +28,12 @@ export interface MeasurementCustomerInput {
   address?: string
 }
 
+export interface SharedMeasurementBookInput {
+  mode: MeasurementMode
+  unit: MeasurementUnit
+  fields: MeasurementField[]
+}
+
 export interface CustomerUpdate {
   firstName: string
   surname: string
@@ -40,6 +48,7 @@ export interface BookingInput extends MeasurementCustomerInput {
   trialDate: string | null
   urgent: boolean
   garments: OrderGarment[]
+  sharedMeasurements: SharedMeasurementBookInput
   discount: number
   advance: number
   idempotencyKey: string
@@ -275,6 +284,7 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
     paymentsResult,
     versionsResult,
     profilesResult,
+    categoriesResult,
     valuesResult,
     shopResult,
     settingsResult,
@@ -337,6 +347,11 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
       .eq('shop_id', shopId)
       .order('id', { ascending: true })
       .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('garment_categories')
+      .select('id, garment_type_id')
+      .eq('shop_id', shopId)
+      .order('id', { ascending: true })
+      .range(from, to)),
     fetchAllRows((from, to) => supabase.from('measurement_values')
       .select('measurement_version_id, field_key, field_label, value')
       .eq('shop_id', shopId)
@@ -354,7 +369,7 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
 
   for (const result of [
     customersResult, bookingsResult, itemsResult, snapshotsResult, customizationsResult,
-    invoicesResult, paymentsResult, versionsResult, profilesResult, valuesResult,
+    invoicesResult, paymentsResult, versionsResult, profilesResult, categoriesResult, valuesResult,
     shopResult, settingsResult,
   ]) {
     throwOnError(result.error)
@@ -470,21 +485,50 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
     valuesByVersion.set(value.measurement_version_id, fields)
   }
 
-  const measurementVersions: MeasurementVersion[] = (versionsResult.data ?? []).map((version) => {
+  const garmentTypeByCategory = new Map((categoriesResult.data ?? []).map((category) => [category.id, category.garment_type_id]))
+  const measurementVersionSets = new Map<string, MeasurementVersion>()
+  for (const version of versionsResult.data ?? []) {
     const profile = profilesById.get(version.measurement_profile_id)
     if (!profile) throw new Error(`Measurement profile ${version.measurement_profile_id} is missing.`)
-    return {
-      id: version.id,
-      customerId: profile.customer_id,
-      garmentTypeId: profile.garment_category_id,
-      versionNumber: version.version_number,
-      garmentName: version.garment_name,
-      mode: enumValue(version.measurement_mode, ['Normal', 'Sample'] as const, 'measurement mode'),
-      unit: enumValue(version.measurement_unit, ['Inches', 'Centimeters'] as const, 'measurement unit'),
-      createdAt: version.created_at.slice(0, 10),
-      fields: valuesByVersion.get(version.id) ?? [],
+    const key = `${profile.customer_id}:${version.created_at}`
+    const typeId = garmentTypeByCategory.get(profile.garment_category_id) ?? ''
+    const bodyGroup = ['trouser', 'nada-pajama', 'elastic-trouser', 'pant'].includes(typeId) ? 'lower' : 'upper'
+    const fields = (valuesByVersion.get(version.id) ?? []).map((field) => field.key.includes(':')
+      ? field
+      : { ...field, key: `${bodyGroup}:${field.key}`, label: `${bodyGroup === 'upper' ? 'Upper Body' : 'Lower Body'} · ${field.label}` })
+    const existing = measurementVersionSets.get(key)
+    if (!existing) {
+      measurementVersionSets.set(key, {
+        id: version.id,
+        customerId: profile.customer_id,
+        garmentTypeId: 'body-measurements',
+        versionNumber: version.version_number,
+        garmentName: 'Body Measurements',
+        mode: enumValue(version.measurement_mode, ['Normal', 'Sample'] as const, 'measurement mode'),
+        unit: enumValue(version.measurement_unit, ['Inches', 'Centimeters'] as const, 'measurement unit'),
+        createdAt: version.created_at.slice(0, 10),
+        fields,
+      })
+      continue
     }
-  })
+    existing.versionNumber = Math.max(existing.versionNumber, version.version_number)
+    for (const field of fields) {
+      const existingField = existing.fields.find((candidate) => candidate.key === field.key)
+      if (!existingField) existing.fields.push(field)
+      else if (existingField.value === '' && field.value !== '') existingField.value = field.value
+    }
+  }
+  const measurementVersions = [...measurementVersionSets.values()]
+  const customerVersionCounts = new Map<string, number>()
+  for (const version of measurementVersions) {
+    customerVersionCounts.set(version.customerId, (customerVersionCounts.get(version.customerId) ?? 0) + 1)
+  }
+  const customerVersionIndexes = new Map<string, number>()
+  for (const version of measurementVersions) {
+    const index = customerVersionIndexes.get(version.customerId) ?? 0
+    version.versionNumber = customerVersionCounts.get(version.customerId)! - index
+    customerVersionIndexes.set(version.customerId, index + 1)
+  }
 
   const shop = shopResult.data
   const settings = settingsResult.data
@@ -587,7 +631,7 @@ export async function createBooking(shopId: string, input: BookingInput): Promis
         surname: input.surname,
         mobile: input.mobile,
         address: input.address,
-      }, newMeasurements)
+      }, newMeasurements, input.sharedMeasurements)
     } catch (measurementError) {
       const detail = measurementError instanceof Error ? ` ${measurementError.message}` : ''
       throw new Error(`Order ${booking.slip_number} was saved, but its new measurements could not be saved to Measurement History.${detail}`)
@@ -601,7 +645,25 @@ export async function saveMeasurementSet(
   shopId: string,
   customer: MeasurementCustomerInput,
   garments: OrderGarment[],
+  sharedMeasurements?: SharedMeasurementBookInput,
 ): Promise<string[]> {
+  const sharedFields = new Map<string, { key: string; label: string; value: number | '' }>()
+  if (sharedMeasurements) {
+    for (const field of sharedMeasurements.fields) sharedFields.set(field.key, { ...field })
+  } else for (const garment of garments) {
+    const group = ['trouser', 'nada-pajama', 'elastic-trouser', 'pant'].includes(garment.garmentTypeId)
+      ? 'lower'
+      : 'upper'
+    for (const field of garment.fields) {
+      const key = `${group}:${field.key}`
+      const existing = sharedFields.get(key)
+      sharedFields.set(key, {
+        key,
+        label: `${group === 'upper' ? 'Upper Body' : 'Lower Body'} · ${field.label}`,
+        value: existing?.value !== undefined && existing.value !== '' ? existing.value : field.value,
+      })
+    }
+  }
   const { data, error } = await getSupabaseClient().rpc('save_measurement_set', {
     p_shop_id: shopId,
     p_customer_id: customer.customerId || null,
@@ -609,18 +671,20 @@ export async function saveMeasurementSet(
     p_surname: customer.surname,
     p_mobile: customer.mobile,
     p_address: customer.address ?? null,
-    p_versions: garments.map((garment) => ({
-      garment_type_id: garment.garmentTypeId,
-      garment_name: garment.name,
-      measurement_mode: garment.mode,
-      measurement_unit: garment.unit,
-      fields: serializeMeasurementFields(garment.fields),
-    })),
+    p_versions: [{
+      garment_type_id: garments[0]?.garmentTypeId,
+      garment_name: 'Body Measurements',
+      measurement_mode: sharedMeasurements?.mode ?? garments[0]?.mode ?? 'Normal',
+      measurement_unit: sharedMeasurements?.unit ?? garments[0]?.unit ?? 'Inches',
+      fields: [...sharedFields.values()],
+    }],
   })
   throwOnError(error)
   const versionIds = data?.[0]?.version_ids
   if (!versionIds) throw new Error('Measurement versions were not returned by the database.')
-  return versionIds
+  const bodyVersionId = versionIds[0]
+  if (!bodyVersionId) throw new Error('The shared body measurement version was not returned by the database.')
+  return garments.map(() => bodyVersionId)
 }
 
 export async function recordPayment(
