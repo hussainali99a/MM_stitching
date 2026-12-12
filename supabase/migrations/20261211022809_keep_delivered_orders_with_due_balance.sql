@@ -9,7 +9,7 @@ create or replace function public.search_orders_page(
   p_offset integer default 0
 )
 returns table(order_id uuid, total_records bigint)
-language sql stable
+language sql stable 
 set search_path to 'public'
 as $function$
   with matched as (
