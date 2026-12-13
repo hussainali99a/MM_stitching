@@ -25,7 +25,6 @@ export interface MeasurementCustomerInput {
   firstName: string
   surname: string
   mobile: string
-  address?: string
 }
 
 export interface SharedMeasurementBookInput {
@@ -38,7 +37,6 @@ export interface CustomerUpdate {
   firstName: string
   surname: string
   mobile: string
-  address: string
 }
 
 export interface BookingInput extends MeasurementCustomerInput {
@@ -290,7 +288,7 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
     settingsResult,
   ] = await Promise.all([
     fetchAllRows((from, to) => supabase.from('customers')
-      .select('id, serial_number, first_name, surname, mobile, address')
+      .select('id, serial_number, first_name, surname, mobile')
       .eq('shop_id', shopId)
       .order('surname')
       .order('id', { ascending: true })
@@ -424,7 +422,6 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
     firstName: customer.first_name,
     surname: customer.surname,
     mobile: customer.mobile ?? '',
-    address: customer.address ?? undefined,
   }))
 
   const invoices = invoicesResult.data ?? []
@@ -556,7 +553,6 @@ export async function updateCustomer(shopId: string, customerId: string, changes
       first_name: changes.firstName.trim(),
       surname: changes.surname.trim(),
       mobile: changes.mobile.replace(/\D/g, '').slice(0, 10) || null,
-      address: changes.address.trim() || null,
     })
     .eq('shop_id', shopId)
     .eq('id', customerId)
@@ -573,7 +569,7 @@ export async function createBooking(shopId: string, input: BookingInput): Promis
     p_first_name: input.firstName,
     p_surname: input.surname,
     p_mobile: input.mobile,
-    p_address: input.address ?? null,
+    p_address: null,
     p_booking_date: input.bookingDate,
     p_delivery_date: input.deliveryDate,
     p_manual_slip_number: input.manualSlipNumber.trim() || null,
@@ -630,7 +626,6 @@ export async function createBooking(shopId: string, input: BookingInput): Promis
         firstName: input.firstName,
         surname: input.surname,
         mobile: input.mobile,
-        address: input.address,
       }, newMeasurements, input.sharedMeasurements)
     } catch (measurementError) {
       const detail = measurementError instanceof Error ? ` ${measurementError.message}` : ''
@@ -670,7 +665,7 @@ export async function saveMeasurementSet(
     p_first_name: customer.firstName,
     p_surname: customer.surname,
     p_mobile: customer.mobile,
-    p_address: customer.address ?? null,
+    p_address: null,
     p_versions: [{
       garment_type_id: garments[0]?.garmentTypeId,
       garment_name: 'Body Measurements',

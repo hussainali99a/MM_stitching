@@ -139,10 +139,12 @@ import {
   RefreshCw,
   Moon,
   Sun,
+  Scissors,
 } from 'lucide-react'
 
 import { useAuth } from '../../context/authContext'
 import { useApp } from '../../context/appContext'
+import { kolkataToday } from '../../utils/dates'
 
 const navItems = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -187,7 +189,20 @@ export default function AppLayout() {
   const navigate = useNavigate()
 
   const { user, signOut } = useAuth()
-  const { shopId, shopRole, loading, error, reload, settings } = useApp()
+  const { shopId, shopRole, loading, error, reload, settings, customers, orders } = useApp()
+  const [today, setToday] = useState(kolkataToday)
+  const todayCutting = orders.flatMap((order) => order.garments
+    .filter((garment) => (garment.cuttingScheduled !== false || order.cuttingDate <= today)
+      && garment.cuttingStatus === 'Pending'
+      && order.cuttingDate === today
+      && !['Cancelled', 'Delivered'].includes(order.status))
+    .map((garment) => ({ order, garment })))
+  const customerNames = new Map(customers.map((customer) => [customer.id, `${customer.firstName} ${customer.surname}`]))
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(kolkataToday()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const title = location.pathname.startsWith('/customers/')
     ? 'Customer Profile'
@@ -495,6 +510,21 @@ export default function AppLayout() {
         )}
 
         <main className="content">
+          {todayCutting.length > 0 && (
+            <section className="cutting-reminder" role="status" aria-live="polite">
+              <div className="cutting-reminder-heading">
+                <div className="cutting-reminder-icon"><Scissors size={20} /></div>
+                <div><span className="eyebrow">Today's reminder</span><h3>Cutting is due today</h3><p>{todayCutting.length} {todayCutting.length === 1 ? 'garment needs' : 'garments need'} cutting before delivery.</p></div>
+              </div>
+              <div className="cutting-reminder-list">
+                {todayCutting.slice(0, 3).map(({ order, garment }) => (
+                  <div key={garment.id}><strong>{customerNames.get(order.customerId) ?? 'Customer'}</strong><span>{order.slipNumber} · {garment.name}</span></div>
+                ))}
+                {todayCutting.length > 3 && <span className="cutting-reminder-more">+{todayCutting.length - 3} more garments</span>}
+              </div>
+              <button type="button" className="primary" onClick={() => navigate('/cutting')}>Open today's cutting</button>
+            </section>
+          )}
           <Outlet />
         </main>
       </div>

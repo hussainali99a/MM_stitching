@@ -41,7 +41,7 @@ export default function Dashboard() {
   const todayDeliveries = orders.filter((order) => order.deliveryDate === today && !['Cancelled', 'Delivered'].includes(order.status))
   const overdueDeliveries = orders.filter((order) => order.deliveryDate < today && !['Delivered', 'Cancelled'].includes(order.status))
   const allTasks = active.flatMap((order) => order.garments
-    .filter((garment) => garment.cuttingScheduled !== false)
+    .filter((garment) => garment.cuttingScheduled !== false || order.cuttingDate <= today)
     .map((garment) => ({ order, garment })))
   const todayCutting = allTasks.filter(({ order, garment }) => order.cuttingDate === today && garment.cuttingStatus === 'Pending')
   const overdueCutting = allTasks.filter(({ order, garment }) => order.cuttingDate < today && garment.cuttingStatus === 'Pending' && order.status !== 'Cancelled')

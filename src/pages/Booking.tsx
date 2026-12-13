@@ -179,7 +179,6 @@ export default function Booking() {
   const [historicalFirstName, setHistoricalFirstName] = useState('')
   const [historicalSurname, setHistoricalSurname] = useState('')
   const [historicalMobile, setHistoricalMobile] = useState('')
-  const [historicalAddress, setHistoricalAddress] = useState('')
   const [historicalGarmentId, setHistoricalGarmentId] = useState<string | null>(null)
   const [historicalGarmentName, setHistoricalGarmentName] = useState('')
   const [historicalGarmentDescription, setHistoricalGarmentDescription] = useState('')
@@ -190,12 +189,10 @@ export default function Booking() {
   const [firstName, setFirstName] = useState('')
   const [surname, setSurname] = useState('')
   const [mobile, setMobile] = useState('')
-  const [address, setAddress] = useState('')
   const resolvedCustomerId = selectedCustomer?.id ?? ''
   const resolvedFirstName = selectedCustomer?.firstName ?? firstName
   const resolvedSurname = selectedCustomer?.surname ?? surname
   const resolvedMobile = normalizeMobile(selectedCustomer?.mobile ?? mobile)
-  const resolvedAddress = selectedCustomer?.address ?? address
   const [search, setSearch] = useState('')
   const [bookingDate, setBookingDate] = useState(initialToday)
   const [deliveryDate, setDeliveryDate] = useState(addDays(initialToday, settings.defaultDeliveryDays))
@@ -476,7 +473,6 @@ export default function Booking() {
           firstName: resolvedFirstName,
           surname: resolvedSurname,
           mobile: normalizeMobile(resolvedMobile),
-          address: resolvedAddress,
         },
         selected.map((source) => {
           const garment = garmentWithSharedMeasurements(source)
@@ -534,7 +530,7 @@ export default function Booking() {
         p_first_name: historicalFirstName.trim(),
         p_surname: historicalSurname.trim(),
         p_mobile: normalizeMobile(historicalMobile) || null,
-        p_address: historicalAddress.trim() || null,
+        p_address: null,
         p_garment_type_id: historicalGarmentId,
         p_garment_type: historicalGarmentName.trim() || null,
         p_garment_description: historicalGarmentDescription.trim() || null,
@@ -629,7 +625,7 @@ export default function Booking() {
     try {
       const fingerprint = JSON.stringify({
         customerId: resolvedCustomerId, firstName: resolvedFirstName, surname: resolvedSurname,
-        mobile: normalizeMobile(resolvedMobile), address: resolvedAddress, bookingDate, deliveryDate, manualSlipNumber,
+        mobile: normalizeMobile(resolvedMobile), bookingDate, deliveryDate, manualSlipNumber,
         garments: orderGarments, discount: discountNumber, advance: advanceNumber,
       })
       if (idempotencyKey.current === null || idempotencyFingerprint.current !== fingerprint) {
@@ -643,7 +639,6 @@ export default function Booking() {
         firstName: resolvedFirstName,
         surname: resolvedSurname,
         mobile: normalizeMobile(resolvedMobile),
-        address: resolvedAddress,
         bookingDate,
         deliveryDate,
         manualSlipNumber: manualSlipNumber.trim(),
@@ -696,7 +691,6 @@ export default function Booking() {
               <label>Surname <b>*</b><input value={historicalSurname} onChange={event => setHistoricalSurname(event.target.value)} required maxLength={100} placeholder="Surname" /></label>
               <label>Mobile Number<input inputMode="numeric" value={historicalMobile} onChange={event => setHistoricalMobile(normalizeMobile(event.target.value))} maxLength={10} placeholder="Mobile number (optional)" /></label>
             </div>
-            <label className="wide-field">Address<input value={historicalAddress} onChange={event => setHistoricalAddress(event.target.value)} placeholder="Address (optional)" /></label>
           </section>
           <section className="booking-section">
             <div className="section-heading"><span>B</span><div><h3>Additional Historical Information</h3><p>Garment details are optional.</p></div></div>
@@ -736,7 +730,6 @@ export default function Booking() {
             <label>Surname <b>*</b><input value={resolvedSurname} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setSurname(e.target.value) }} placeholder="Surname" /></label>
             <label>Mobile Number <b>*</b><input inputMode="numeric" value={resolvedMobile} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setMobile(e.target.value.replace(/\D/g, '').slice(0, 10)) }} placeholder="10-digit mobile number" /></label>
           </div>
-          <label className="wide-field">Address<input value={resolvedAddress} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setAddress(e.target.value) }} placeholder="Address (optional)" /></label>
         </section>
 
         <section className="booking-section">

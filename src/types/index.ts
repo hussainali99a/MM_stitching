@@ -10,7 +10,6 @@ export interface Customer {
   firstName: string
   surname: string
   mobile: string
-  address?: string
 }
 
 export interface MeasurementField {

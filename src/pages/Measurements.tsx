@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, CalendarDays, Phone, RotateCcw, Ruler, Search, UserRound } from 'lucide-react'
+import { ArrowRight, CalendarDays, Phone, RotateCcw, Ruler, Search, UserRound, X } from 'lucide-react'
 import { useApp } from '../context/appContext'
 import { formatDate } from '../utils/dates'
 
@@ -9,6 +9,7 @@ export default function Measurements() {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
+  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null)
   const deferredQuery = useDeferredValue(query)
 
   const customersById = useMemo(
@@ -28,14 +29,16 @@ export default function Measurements() {
     (currentPage - 1) * 30,
     currentPage * 30
   )
+  const selectedVersion = measurementVersions.find(version => version.id === selectedVersionId)
+  const selectedCustomer = selectedVersion ? customersById.get(selectedVersion.customerId) : undefined
 
   return (
     <div className="page">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">Body measurement book</span>
+          <span className="eyebrow">Customer measurement lookup</span>
           <h2>Measurements</h2>
-          <p className="measurements-description">Each saved version contains the customer’s shared upper and lower body measurements.</p>
+          <p className="measurements-description">Find a customer and open their saved measurements for a clear, full-size view.</p>
         </div>
       </div>
       <section className="panel measurements-panel">
@@ -45,7 +48,7 @@ export default function Measurements() {
             <input
               value={query}
               onChange={(e) => { setQuery(e.target.value); setPage(1) }}
-              placeholder="Search customer or garment"
+              placeholder="Find customer by name or mobile"
             />
           </div>
           <div className="measurement-count">
@@ -59,6 +62,7 @@ export default function Measurements() {
           <div className="measurement-history-grid">
             {visible.map((version) => {
               const customer = customersById.get(version.customerId)
+              const visibleFields = version.fields.slice(0, 4)
               return (
                 <article className="history-card" key={version.id}>
                   <header className="history-card-head">
@@ -70,7 +74,7 @@ export default function Measurements() {
                         {customer
                           ? <button type="button" className="history-customer-name" onClick={() => navigate(`/customers/${customer.id}`)}>{customer.firstName} {customer.surname}</button>
                           : <strong>Customer unavailable</strong>}
-                        <span className="measurement-version">Body measurements · Version {version.versionNumber}</span>
+                        <span className="measurement-version">Body measurements | Version {version.versionNumber}</span>
                       </div>
                     </div>
                     <time className="measurement-date" dateTime={version.createdAt}>
@@ -87,13 +91,23 @@ export default function Measurements() {
                     </div>
                   </header>
                   <div className="mini-fields">
-                    {version.fields.map((field) => (
+                    {visibleFields.map((field) => (
                       <div key={field.key}>
                         <span>{field.label}</span>
-                        <strong>{field.value || '—'} {version.unit === 'Inches' ? 'in' : 'cm'}</strong>
+                        <strong>{field.value || '-'} {version.unit === 'Inches' ? 'in' : 'cm'}</strong>
                       </div>
                     ))}
                   </div>
+                  {version.fields.length > visibleFields.length && (
+                    <button
+                      className="measurement-fields-toggle"
+                      type="button"
+                      onClick={() => setSelectedVersionId(version.id)}
+                    >
+                      View all {version.fields.length} measurements
+                      <ArrowRight size={14} />
+                    </button>
+                  )}
                   <footer className="history-card-footer">
                     <button
                       className="reuse-button"
@@ -115,6 +129,54 @@ export default function Measurements() {
             <Search size={28} />
             <h3>No saved measurement versions</h3>
             <p>Save measurements from a booking to see version history here.</p>
+          </div>
+        )}
+
+        {selectedVersion && (
+          <div className="modal-backdrop" onClick={() => setSelectedVersionId(null)}>
+            <section
+              className="modal measurement-detail-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="measurement-detail-title"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="modal-header">
+                <div>
+                  <span className="eyebrow">Saved customer measurements</span>
+                  <h3 id="measurement-detail-title">{selectedCustomer ? `${selectedCustomer.firstName} ${selectedCustomer.surname}` : 'Customer unavailable'}</h3>
+                  <p>{selectedCustomer?.mobile ?? 'Customer record unavailable'} | Version {selectedVersion.versionNumber} | {formatDate(selectedVersion.createdAt)}</p>
+                </div>
+                <button className="icon-button" type="button" onClick={() => setSelectedVersionId(null)} aria-label="Close measurements">
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="measurement-detail-meta">
+                <span>{selectedVersion.mode}</span>
+                <span>{selectedVersion.unit}</span>
+                <strong>{selectedVersion.fields.length} measurements</strong>
+              </div>
+              <div className="measurement-detail-fields">
+                {selectedVersion.fields.map((field) => (
+                  <div key={field.key}>
+                    <span>{field.label}</span>
+                    <strong>{field.value || '-'} {selectedVersion.unit === 'Inches' ? 'in' : 'cm'}</strong>
+                  </div>
+                ))}
+              </div>
+              <div className="modal-actions">
+                {selectedCustomer && (
+                  <button
+                    className="primary"
+                    type="button"
+                    onClick={() => navigate(`/booking?customer=${selectedVersion.customerId}&measurementVersion=${selectedVersion.id}`)}
+                  >
+                    <RotateCcw size={15} /> Reuse these measurements
+                  </button>
+                )}
+                <button className="secondary" type="button" onClick={() => setSelectedVersionId(null)}>Close</button>
+              </div>
+            </section>
           </div>
         )}
 
