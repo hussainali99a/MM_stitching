@@ -26,6 +26,8 @@ interface DraftGarment {
   buttonOption?: 'Normal Button' | 'Fancy Button' | 'Clip Button'
   makkhi: boolean
   woolMakkhi?: boolean
+  cuff: boolean
+  cuffCharge?: number
   makkhiCharge?: number
   embroideryCharge?: number
   additionalCharge?: number
@@ -39,6 +41,22 @@ interface DraftGarment {
 }
 
 type SharedMeasurementGroup = 'upper' | 'lower'
+
+function isKurtaType(garment: Pick<GarmentType, 'id' | 'name'>): boolean {
+  return /kurta/i.test(`${garment.id} ${garment.name}`)
+}
+
+function isCuffCustomizationAvailable(garment: Pick<DraftGarment, 'garmentTypeId' | 'name'>): boolean {
+  return isKurtaType({ id: garment.garmentTypeId, name: garment.name }) || /saya/i.test(`${garment.garmentTypeId} ${garment.name}`)
+}
+
+function isCuffKurta(garment: Pick<GarmentType, 'id' | 'name'>): boolean {
+  return /cuff\s*-?\s*kurta/i.test(`${garment.id} ${garment.name}`)
+}
+
+function bookingGarmentName(garment: Pick<GarmentType, 'id' | 'name'>): string {
+  return isKurtaType(garment) ? 'Kurta' : garment.name
+}
 
 const SHARED_BODY_FIELDS: Record<SharedMeasurementGroup, string[]> = {
   upper: ['Length', 'Chest', 'Shoulders', 'Stomach', 'Daman', 'Sleeve Length', 'Sleeve Monde', 'Neck', 'Waist'],
@@ -67,7 +85,7 @@ function makeGarment(typeId: string, categories: GarmentType[]): DraftGarment {
   return {
     id: `g-${crypto.randomUUID()}`,
     garmentTypeId: type.id,
-    name: type.name,
+    name: bookingGarmentName(type),
     quantity: 1,
     charge: type.charge,
     mode: 'Normal',
@@ -76,9 +94,12 @@ function makeGarment(typeId: string, categories: GarmentType[]): DraftGarment {
     fitting: 'Medium Fit',
     instructions: '',
     makkhi: false,
+    cuff: false,
+    cuffCharge: 100,
+    embroideryCharge: 200,
     embroidery: false,
     customizationNotes: '',
-    buttonOption: type.id === 'kurta' ? 'Normal Button' : type.id === 'pathani' ? 'Normal Button' : undefined,
+    buttonOption: isKurtaType(type) || type.id === 'pathani' ? 'Normal Button' : undefined,
     cuttingStatus: 'Pending',
     cuttingScheduled: true,
     measurementVersionId: '',
@@ -91,12 +112,13 @@ function reuseGarment(garment: OrderGarment): DraftGarment {
   return {
     id: `reuse-${garment.id}`,
     garmentTypeId: garment.garmentTypeId,
-    name: garment.name,
+    name: bookingGarmentName({ id: garment.garmentTypeId, name: garment.name }),
     quantity: garment.quantity,
     charge: baseRate(garment),
     woolMakkhi: garment.woolMakkhi,
     makkhiCharge: garment.makkhiCharge,
-    embroideryCharge: garment.embroideryCharge,
+    embroideryCharge: garment.embroidery ? (garment.embroideryCharge || 200) : garment.embroideryCharge,
+    cuffCharge: garment.cuff ? (garment.cuffCharge || 100) : garment.cuffCharge,
     additionalCharge: garment.additionalCharge,
     mode: garment.mode,
     unit: garment.unit,
@@ -111,6 +133,7 @@ function reuseGarment(garment: OrderGarment): DraftGarment {
     instructions: garment.instructions,
     buttonOption: garment.buttonOption,
     makkhi: garment.makkhi,
+    cuff: garment.cuff ?? false,
     embroidery: garment.embroidery,
     customizationNotes: garment.customizationNotes,
     cuttingStatus: 'Pending',
@@ -603,6 +626,7 @@ export default function Booking() {
       woolMakkhi: item.woolMakkhi,
       makkhiCharge: item.makkhiCharge ?? 0,
       embroideryCharge: item.embroideryCharge ?? 0,
+      cuffCharge: item.cuffCharge ?? 0,
       additionalCharge: item.additionalCharge ?? 0,
       mode: item.mode,
       unit: item.unit,
@@ -611,6 +635,7 @@ export default function Booking() {
       instructions: item.instructions,
       buttonOption: item.buttonOption,
       makkhi: item.makkhi,
+      cuff: item.cuff,
       embroidery: item.embroidery,
       customizationNotes: item.customizationNotes,
       cuttingStatus: 'Pending',
@@ -779,13 +804,13 @@ export default function Booking() {
           {garmentsError && <p role="alert">{garmentsError}</p>}
           {!garmentsLoading && !garmentsError && activeGarments.length === 0 &&
             <p>No active garment categories. Configure them in Settings.</p>}
-          </><div className="garment-grid">{activeGarments.map((type) => {
+          </><div className="garment-grid">{activeGarments.filter((type) => !(isKurtaType(type) && !isCuffKurta(type) && activeGarments.some(isCuffKurta))).map((type) => {
             const active = selected.some((item) => item.garmentTypeId === type.id)
             return <button type="button" key={type.id} className={`garment-card ${active ? 'selected' : ''}`} onClick={() => toggleGarment(type.id)}>
               {active && <span className="garment-check"><Check size={13} /></span>}<img
   className="mm-garment-photo"
   src={getGarmentImage(type.id, type.name)}
-  alt={type.name}
+  alt={bookingGarmentName(type)}
   loading="lazy"
   decoding="async"
   draggable={false}
@@ -794,7 +819,7 @@ export default function Booking() {
       event.currentTarget.src = '/garments/other.webp'
     }
   }}
-/><strong>{type.name}</strong>
+/><strong>{bookingGarmentName(type)}</strong>
             </button>
           })}</div>
           {selected.length > 0 && activeGarments.some(type => type.id === selected[selected.length - 1].garmentTypeId) && <button type="button" className="secondary add-garment-button" onClick={() => setSelected([...selected, ({...makeGarment(selected[selected.length - 1].garmentTypeId, activeGarments), unit: settings.measurementUnit, measurementVersionId: measurementBookVersionId})])}><Plus size={16} />Add Another Garment</button>}
@@ -815,16 +840,15 @@ export default function Booking() {
               </div>
               {garment.expanded && <div className="garment-detail-options">
                 {garment.garmentTypeId === 'other' && <label className="wide-field">Custom garment name<input value={garment.customName} onChange={(e) => updateGarment(garment.id, { customName: e.target.value })} placeholder="Enter garment name" /></label>}
-                {(garment.garmentTypeId === 'kurta' || garment.garmentTypeId === 'pathani') && <fieldset className="button-options"><legend>{garment.garmentTypeId === 'kurta' ? 'Button Option' : 'Button Option'}</legend>{(garment.garmentTypeId === 'kurta' ? ['Normal Button','Fancy Button'] : ['Normal Button','Clip Button']).map((option) => <button type="button" key={option} className={garment.buttonOption === option ? 'option active' : 'option'} onClick={() => updateGarment(garment.id, { buttonOption: option as DraftGarment['buttonOption'] })}>{option}</button>)}</fieldset>}
-                <fieldset className="mm-custom-charges"><legend>Garment Customizations (per garment)</legend>
-                  <div className="custom-charge-stack">
-                    <label>Makkhi type<select value={garment.woolMakkhi ? 'wool' : garment.makkhi ? 'normal' : 'none'} onChange={e => updateGarment(garment.id, { makkhi: e.target.value === 'normal', woolMakkhi: e.target.value === 'wool', makkhiCharge: e.target.value === 'wool' ? 550 : e.target.value === 'normal' ? 450 : 0 })}><option value="none">None</option><option value="normal">Makkhi</option><option value="wool">Wool Makkhi</option></select></label>
-                  </div>
-                  <label className="remember custom-charge-toggle"><input type="checkbox" checked={garment.embroidery} onChange={e => updateGarment(garment.id, { embroidery: e.target.checked })} /><span>Embroidery</span></label>
+                {(isKurtaType({ id: garment.garmentTypeId, name: garment.name }) || garment.garmentTypeId === 'pathani') && <fieldset className="button-options"><legend>Button Option</legend>{(isKurtaType({ id: garment.garmentTypeId, name: garment.name }) ? ['Normal Button','Fancy Button'] : ['Normal Button','Clip Button']).map((option) => <button type="button" key={option} className={garment.buttonOption === option ? 'option active' : 'option'} onClick={() => updateGarment(garment.id, { buttonOption: option as DraftGarment['buttonOption'] })}>{option}</button>)}</fieldset>}
+                <fieldset className="mm-custom-charges"><legend>Garment Customizations <span>Per garment</span></legend>
+                  <label className="custom-charge-select"><span>Makkhi type</span><select value={garment.woolMakkhi ? 'wool' : garment.makkhi ? 'normal' : 'none'} onChange={e => updateGarment(garment.id, { makkhi: e.target.value === 'normal', woolMakkhi: e.target.value === 'wool', makkhiCharge: e.target.value === 'wool' ? 550 : e.target.value === 'normal' ? 450 : 0 })}><option value="none">None</option><option value="normal">Makkhi · ₹450</option><option value="wool">Wool Makkhi · ₹550</option></select></label>
+                  <label className={`remember custom-charge-toggle ${garment.embroidery ? 'is-selected' : ''}`}><input type="checkbox" checked={garment.embroidery} onChange={e => updateGarment(garment.id, { embroidery: e.target.checked, embroideryCharge: e.target.checked ? 200 : 0 })} /><span><strong>Embroidery</strong><small>Add embroidery · ₹200 / garment</small></span></label>
+                  {isCuffCustomizationAvailable(garment) && <label className={`remember custom-charge-toggle ${garment.cuff ? 'is-selected' : ''}`}><input type="checkbox" checked={garment.cuff} onChange={e => updateGarment(garment.id, { cuff: e.target.checked, cuffCharge: e.target.checked ? 100 : 0 })} /><span><strong>Cuff</strong><small>Add cuff detail · ₹100 / garment</small></span></label>}
                 </fieldset>
-                {garment.mode === 'Sample' && garment.garmentTypeId === 'kurta' ? <><KurtaDiagram /><p className="diagram-note">Diagram positions and tailoring terminology require client verification before production use.</p></> : null}
+                {garment.mode === 'Sample' && isKurtaType({ id: garment.garmentTypeId, name: garment.name }) ? <><KurtaDiagram /><p className="diagram-note">Diagram positions and tailoring terminology require client verification before production use.</p></> : null}
                 <label className="wide-field">Description / Special Instructions<textarea rows={3} value={garment.instructions} onChange={(e) => updateGarment(garment.id, { instructions: e.target.value })} placeholder="Collar, pockets, sleeve changes, or other requirements" /></label>
-                <label className="wide-field">Additional Customization Notes<textarea rows={2} value={garment.customizationNotes} onChange={(e) => updateGarment(garment.id, { customizationNotes: e.target.value })} placeholder="Makkhi or embroidery placement and details" /></label>
+                <label className="wide-field">Additional Customization Notes<textarea rows={2} value={garment.customizationNotes} onChange={(e) => updateGarment(garment.id, { customizationNotes: e.target.value })} placeholder="Cuff, makkhi, or embroidery placement and details" /></label>
               </div>}
             </div>
           ))}</div>

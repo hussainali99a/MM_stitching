@@ -819,6 +819,19 @@ b {
 .mm-custom-charges .custom-charge-toggle input[type="checkbox"] { width:17px; height:17px; margin:0; flex:none; accent-color:var(--navy); }
 .mm-custom-charges input:not([type=checkbox]), .mm-custom-charges select { width:100%; }
 @media(max-width:760px){.mm-custom-charges{grid-template-columns:minmax(0,1fr)}.mm-custom-charges .custom-charge-toggle{justify-content:flex-start}}
+.garment-detail-options .mm-custom-charges{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0;padding:15px;background:linear-gradient(135deg,var(--surface),var(--surface-inset));}
+.garment-detail-options .mm-custom-charges legend{grid-column:1/-1;margin-bottom:0;font-size:13px;}
+.garment-detail-options .mm-custom-charges legend span{margin-left:6px;color:var(--text-muted,#87909d);font-size:11px;font-weight:500;}
+.mm-custom-charges .custom-charge-select{display:flex;flex-direction:column;justify-content:center;gap:7px;color:var(--text-secondary,#697386);font-size:12px;font-weight:700;}
+.mm-custom-charges .custom-charge-select select{min-height:44px;border-radius:8px;background:var(--surface);}
+.mm-custom-charges .custom-charge-toggle{min-height:68px;justify-content:flex-start;gap:10px;padding:11px 13px;white-space:normal;transition:border-color .16s,background .16s,box-shadow .16s;}
+.mm-custom-charges .custom-charge-toggle:hover{border-color:#cbbb9b;}
+.mm-custom-charges .custom-charge-toggle.is-selected{border-color:#a88a54;background:#f8f3e9;box-shadow:0 0 0 2px rgba(168,138,84,.09);}
+.mm-custom-charges .custom-charge-toggle>span{display:flex;flex-direction:column;gap:3px;text-align:left;}
+.mm-custom-charges .custom-charge-toggle strong{font-size:12px;color:var(--text-primary);}
+.mm-custom-charges .custom-charge-toggle small{font-size:10px;color:var(--text-muted,#87909d);font-weight:500;}
+@media(max-width:760px){.garment-detail-options .mm-custom-charges{grid-template-columns:1fr 1fr;}.garment-detail-options .mm-custom-charges .custom-charge-select{grid-column:1/-1;}}
+@media(max-width:440px){.garment-detail-options .mm-custom-charges{grid-template-columns:1fr;}.garment-detail-options .mm-custom-charges .custom-charge-select{grid-column:auto;}}
 
 /* Paid customer register */
 .paid-customer-search{height:46px;display:flex;align-items:center;gap:10px;border:1px solid #ddd8cc;border-radius:8px;padding:0 12px;margin-bottom:14px;color:#87909d}

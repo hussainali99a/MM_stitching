@@ -401,9 +401,11 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
         ? enumValue(item.button_option, ['Normal Button', 'Fancy Button', 'Clip Button'] as const, 'button option')
         : undefined,
       makkhi: details.makkhi === true,
+      cuff: details.cuff === true,
       woolMakkhi: details.woolMakkhi === true,
       makkhiCharge: typeof details.makkhiCharge === 'number' ? details.makkhiCharge : 0,
       embroideryCharge: typeof details.embroideryCharge === 'number' ? details.embroideryCharge : 0,
+      cuffCharge: typeof details.cuffCharge === 'number' ? details.cuffCharge : 0,
       additionalCharge: typeof details.additionalCharge === 'number' ? details.additionalCharge : 0,
       embroidery: details.embroidery === true,
       customizationNotes: typeof details.notes === 'string' ? details.notes : '',
@@ -576,12 +578,14 @@ export async function createBooking(shopId: string, input: BookingInput): Promis
     p_trial_date: input.trialDate || null,
     p_is_urgent: input.urgent,
     p_items: input.garments.map((garment) => {
-      const customizations = garment.makkhi || garment.woolMakkhi || garment.embroidery || garment.additionalCharge || garment.customizationNotes.trim()
+      const customizations = garment.makkhi || garment.woolMakkhi || garment.embroidery || garment.cuff || garment.additionalCharge || garment.customizationNotes.trim()
         ? {
             makkhi: garment.makkhi,
+            cuff: garment.cuff ?? false,
             woolMakkhi: garment.woolMakkhi ?? false,
             makkhiCharge: garment.makkhiCharge ?? 0,
             embroideryCharge: garment.embroideryCharge ?? 0,
+            cuffCharge: garment.cuffCharge ?? 0,
             additionalCharge: garment.additionalCharge ?? 0,
             embroidery: garment.embroidery,
             notes: garment.customizationNotes,
