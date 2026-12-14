@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useApp } from '../context/appContext'
 import { getSupabaseClient } from '../lib/supabase'
 import { showToast } from '../utils/toast'
+import { baseRate, customizationLines } from '../utils/customizationCharges'
 
 const money = (value: number) => `₹${value.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 
@@ -70,7 +71,7 @@ export default function OrderBill() {
     <section className="panel order-bill-panel">
       <div className="order-bill-table-wrap"><table className="order-bill-table"><thead><tr><th>Garment</th><th>Quantity</th><th>Price each</th><th>Amount</th></tr></thead><tbody>{order.garments.map((item) => {
         const price = Number(prices[item.id] ?? item.charge)
-        return <tr key={item.id}><td><strong>{item.name}</strong></td><td>{item.quantity}</td><td><label className="order-bill-price"><span>₹</span><input aria-label={`${item.name} price`} type="number" min="0" step="0.01" value={prices[item.id] ?? item.charge} onChange={(event) => setPrices((current) => ({ ...current, [item.id]: event.target.value }))} /></label></td><td><strong>{money((Number.isFinite(price) ? price : 0) * item.quantity)}</strong></td></tr>
+        return <tr key={item.id}><td><strong>{item.name}</strong>{customizationLines(item).length > 0 && <><span className="cell-sub">Stitching: {money(baseRate(item))} / garment</span>{customizationLines(item).map((line) => <span className="cell-sub" key={line.name}>{line.name}: {money(line.rate)} / garment</span>)}</>}</td><td>{item.quantity}</td><td><label className="order-bill-price"><span>₹</span><input aria-label={`${item.name} price`} type="number" min="0" step="0.01" value={prices[item.id] ?? item.charge} onChange={(event) => setPrices((current) => ({ ...current, [item.id]: event.target.value }))} /></label></td><td><strong>{money((Number.isFinite(price) ? price : 0) * item.quantity)}</strong></td></tr>
       })}</tbody></table></div>
       <div className="order-bill-summary"><div><span>Subtotal</span><strong>{money(subtotal)}</strong></div>{order.payment.discount > 0 && <div><span>Discount</span><strong>−{money(order.payment.discount)}</strong></div>}<div className="order-bill-total"><span>Total</span><strong>{money(total)}</strong></div><div><span>Paid</span><strong>{money(order.payment.advance)}</strong></div><div className="order-bill-balance"><span>Balance due</span><strong>{money(total - order.payment.advance)}</strong></div></div>
     </section>
