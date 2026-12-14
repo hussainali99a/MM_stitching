@@ -52,3 +52,4 @@ grant execute on function public.search_orders_page(uuid, text, text, date, inte
   to authenticated;
 
 commit;
+
