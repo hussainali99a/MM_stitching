@@ -10,6 +10,7 @@ export interface Customer {
   firstName: string
   surname: string
   mobile: string
+  oldSlipNumber?: string
 }
 
 export interface MeasurementField {

@@ -192,6 +192,7 @@ export default function Booking() {
     reload,
     saveBooking: persistBooking,
     saveMeasurements: persistMeasurements,
+    updateCustomer,
   } = useApp()
   const [params] = useSearchParams()
   const navigate = useNavigate()
@@ -215,7 +216,7 @@ export default function Booking() {
   const resolvedCustomerId = selectedCustomer?.id ?? ''
   const resolvedFirstName = selectedCustomer?.firstName ?? firstName
   const resolvedSurname = selectedCustomer?.surname ?? surname
-  const resolvedMobile = normalizeMobile(selectedCustomer?.mobile ?? mobile)
+  const resolvedMobile = normalizeMobile(selectedCustomer?.mobile || mobile)
   const [search, setSearch] = useState('')
   const [bookingDate, setBookingDate] = useState(initialToday)
   const [deliveryDate, setDeliveryDate] = useState(addDays(initialToday, settings.defaultDeliveryDays))
@@ -451,6 +452,7 @@ export default function Booking() {
       setFeedback('')
       setErrors([])
     }
+    setMobile('')
     setCustomerId(id)
     setSearch('')
   }
@@ -659,6 +661,13 @@ export default function Booking() {
       }
       submissionLock.current = true
       const bookingIdempotencyKey = idempotencyKey.current
+      if (selectedCustomer && !selectedCustomer.mobile && resolvedMobile) {
+        await updateCustomer(selectedCustomer.id, {
+          firstName: selectedCustomer.firstName,
+          surname: selectedCustomer.surname,
+          mobile: normalizeMobile(resolvedMobile),
+        })
+      }
       const slipNumber = await persistBooking({
         customerId: resolvedCustomerId,
         firstName: resolvedFirstName,
@@ -743,7 +752,7 @@ export default function Booking() {
         <section className="booking-section">
           <div className="section-heading"><span>A</span><div><h3>Customer Details</h3><p>Search an existing customer or enter a new record.</p></div></div>
           <div className="customer-search"><Search size={18} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, mobile, customer ID, slip, bill or old slip number" />{search && customerResults.length === 0 && historicalMatches.length === 0 && <span className="search-empty">No customer found</span>}</div>
-          {search && customerResults.length > 0 && <div className="search-results">{customerResults.map((customer) => <button type="button" key={customer.id} onClick={() => selectCustomer(customer.id)}><div className="initial-avatar">{customer.firstName.charAt(0)}</div><div><strong>{customer.firstName} {customer.surname}</strong><span>Customer #{customer.serialNumber} · {customer.mobile}</span></div></button>)}</div>}
+          {search && customerResults.length > 0 && <div className="search-results">{customerResults.map((customer) => <button type="button" key={customer.id} onClick={() => selectCustomer(customer.id)}><div className="initial-avatar">{customer.firstName.charAt(0)}</div><div><strong>{customer.firstName} {customer.surname}</strong>{(customer.oldSlipNumber || customer.mobile) && <span>{customer.oldSlipNumber ? `Slip ${customer.oldSlipNumber}` : ''}{customer.oldSlipNumber && customer.mobile ? ' · ' : ''}{customer.mobile}</span>}</div></button>)}</div>}
           {search && historicalMatches.length > 0 && <div className="search-results old-booking-search-results"><p>Historical register matches</p>{historicalMatches.map(record => {
             const linked = customers.find(customer => customer.id === record.customer_id)
             return linked
@@ -753,7 +762,7 @@ export default function Booking() {
           <div className="form-grid three">
             <label>First Name <b>*</b><input value={resolvedFirstName} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setFirstName(e.target.value) }} placeholder="First name" /></label>
             <label>Surname <b>*</b><input value={resolvedSurname} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setSurname(e.target.value) }} placeholder="Surname" /></label>
-            <label>Mobile Number <b>*</b><input inputMode="numeric" value={resolvedMobile} readOnly={Boolean(selectedCustomer)} onChange={(e) => { setCustomerId(''); setMobile(e.target.value.replace(/\D/g, '').slice(0, 10)) }} placeholder="10-digit mobile number" /></label>
+            <label>Mobile Number <b>*</b><input inputMode="numeric" value={resolvedMobile} readOnly={Boolean(selectedCustomer?.mobile)} onChange={(e) => { if (!selectedCustomer) setCustomerId(''); setMobile(e.target.value.replace(/\D/g, '').slice(0, 10)) }} placeholder="10-digit mobile number" /></label>
           </div>
         </section>
 

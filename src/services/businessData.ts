@@ -274,6 +274,7 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
   const supabase = getSupabaseClient()
   const [
     customersResult,
+    oldRegisterResult,
     bookingsResult,
     itemsResult,
     snapshotsResult,
@@ -293,6 +294,12 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
       .order('surname')
       .order('id', { ascending: true })
       .range(from, to)),
+    fetchAllRows((from, to) => supabase.from('old_register_records')
+      .select('customer_id, old_slip_number, created_at')
+      .eq('shop_id', shopId)
+      .not('customer_id', 'is', null)
+      .order('created_at', { ascending: false })
+      .range(from, to)).catch(() => ({ data: [], error: null })),
     fetchAllRows((from, to) => supabase.from('bookings')
       .select('id, slip_number, manual_slip_number, customer_id, created_at, booking_date, delivery_date, trial_date, cutting_date, status, total_amount')
       .eq('shop_id', shopId)
@@ -418,12 +425,20 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
     itemsByBooking.set(item.booking_id, bookingItems)
   }
 
+  const oldSlipByCustomer = new Map<string, string>()
+  for (const record of oldRegisterResult.data ?? []) {
+    if (record.customer_id && !oldSlipByCustomer.has(record.customer_id)) {
+      oldSlipByCustomer.set(record.customer_id, record.old_slip_number)
+    }
+  }
+
   const customerList: Customer[] = customers.map((customer) => ({
     id: customer.id,
     serialNumber: customer.serial_number,
     firstName: customer.first_name,
     surname: customer.surname,
     mobile: customer.mobile ?? '',
+    oldSlipNumber: oldSlipByCustomer.get(customer.id),
   }))
 
   const invoices = invoicesResult.data ?? []

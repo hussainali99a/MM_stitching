@@ -59,7 +59,7 @@ export default function CustomerProfile() {
       <button className="back-button" onClick={() => navigate('/customers')}><ArrowLeft size={17} />Back to Customers</button>
       <section className="profile-header">
         <div className="profile-avatar">{currentCustomer.firstName.charAt(0)}{currentCustomer.surname.charAt(0)}</div>
-        <div><h2>{currentCustomer.firstName} {currentCustomer.surname}</h2><p>Customer #{currentCustomer.serialNumber} · {currentCustomer.mobile || 'Mobile not recorded'}</p></div>
+        <div><h2>{currentCustomer.firstName} {currentCustomer.surname}</h2><p>{[currentCustomer.oldSlipNumber ? `Slip ${currentCustomer.oldSlipNumber}` : '', currentCustomer.mobile || 'Mobile not recorded'].filter(Boolean).join(' · ')}</p></div>
         <div className="heading-actions"><button className="secondary" onClick={startEditing}><Pencil size={17} />Edit Customer</button><button className="primary" onClick={() => navigate(`/booking?customer=${currentCustomer.id}`)}><Plus size={17} />Create New Booking</button></div>
       </section>
       <div className="profile-stats">
