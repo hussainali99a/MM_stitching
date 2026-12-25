@@ -59,8 +59,8 @@ function bookingGarmentName(garment: Pick<GarmentType, 'id' | 'name'>): string {
 }
 
 const SHARED_BODY_FIELDS: Record<SharedMeasurementGroup, string[]> = {
-  upper: ['Length', 'Chest', 'Shoulders', 'Stomach', 'Daman', 'Sleeve Length', 'Sleeve Monde', 'Neck', 'Waist'],
-  lower: ['Length', 'Thigh', 'Bottom', 'Waist', 'Hip', 'Knee'],
+  upper: ['Length', 'Chest', 'Shoulders','sleeve Length','Neck', 'Stomach','Hip', 'Daman', 'Sleeve Monde', 'Neck', 'Waist'],
+  lower: ['Length', 'Thigh', 'Bottom', 'Waist', 'Knee'],
 }
 
 interface SharedMeasurementDraft {
