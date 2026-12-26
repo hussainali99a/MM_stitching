@@ -13,29 +13,31 @@ export function createWhatsAppBookingMessage(
   shop: { shopName: string; contact: string; address: string },
 ): string {
   const shopName = shop.shopName.trim() || 'MM Stitching Art'
+  const customerName = `${customer.firstName} ${customer.surname}`.trim()
   const garments = order?.garments.map(garment =>
-    garment.quantity > 1 ? `• ${garment.name} × ${garment.quantity}` : `• ${garment.name}`
+    garment.quantity > 1 ? `- ${garment.name} x ${garment.quantity}` : `- ${garment.name}`
   ) ?? []
   const lines = [
     `*${shopName.toUpperCase()}*`,
-    '*CUSTOMER BOOKING*',
+    '*BOOKING CONFIRMATION*',
     '',
-    '*CUSTOMER DETAILS*',
-    `Customer Name: ${customer.firstName} ${customer.surname}`.trim(),
-    ...(order ? [`Slip Number: ${order.manualSlipNumber?.trim() || order.slipNumber}`] : []),
-    `Customer Mobile: ${customer.mobile || 'Not provided'}`,
+    `Dear ${customerName || 'Customer'},`,
+    'Your stitching booking is confirmed. Please find the details below:',
     '',
-    '*SELECTED GARMENTS*',
-    ...(garments.length ? garments : ['Garments to be confirmed']),
+    '*BOOKING DETAILS*',
+    `Customer: ${customerName || 'Not provided'}`,
+    ...(order ? [`Slip No.: ${order.manualSlipNumber?.trim() || order.slipNumber}`] : []),
+    `Mobile: ${customer.mobile || 'Not provided'}`,
     '',
-    '*THANK YOU FOR CHOOSING US!*',
-    `Thank you for trusting ${shopName} with your stitching. We look forward to serving you again!`,
+    '*GARMENTS*',
+    ...(garments.length ? garments : ['To be confirmed']),
   ]
   if (shop.contact.trim() || shop.address.trim()) {
-    lines.push('', '*CONTACT & LOCATION*')
-    if (shop.contact.trim()) lines.push(`Contact: ${shop.contact.trim()}`)
+    lines.push('', '*CONTACT & ADDRESS*')
+    if (shop.contact.trim()) lines.push(`Phone: ${shop.contact.trim()}`)
     if (shop.address.trim()) lines.push(`Address: ${shop.address.trim()}`)
   }
+  lines.push('', 'We look forward to serving you.', shopName)
   return lines.join('\n')
 }
 

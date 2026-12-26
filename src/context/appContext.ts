@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Customer, Order, ShopSettings } from '../types'
+import type { Customer, Order, OrderStatus, ShopSettings } from '../types'
 import type { BookingInput, CustomerUpdate, ShopRole } from '../services/businessData'
 
 export interface AppContextValue {
@@ -14,6 +14,7 @@ export interface AppContextValue {
   reload: () => Promise<void>
   saveBooking: (input: BookingInput) => Promise<string>
   updateCustomer: (customerId: string, changes: CustomerUpdate) => Promise<void>
+  updateBookingStatus: (bookingId: string, status: OrderStatus) => Promise<void>
 }
 
 export const defaultSettings: ShopSettings = {

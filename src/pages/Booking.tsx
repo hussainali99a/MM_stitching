@@ -18,7 +18,11 @@ export default function Booking() {
   const { garments, loading: garmentsLoading, error: garmentsError } = useGarmentCategories()
   const [params] = useSearchParams()
   const initialCustomer = customers.find(customer => customer.id === params.get('customer'))
-  const [slipNumber, setSlipNumber] = useState('')
+  const previousBooking = initialCustomer
+    ? [...orders].filter(order => order.customerId === initialCustomer.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+    : undefined
+  const [slipNumber, setSlipNumber] = useState(previousBooking?.manualSlipNumber?.trim() || previousBooking?.slipNumber || '')
+  const [reuseSlipNumber, setReuseSlipNumber] = useState(false)
   const [firstName, setFirstName] = useState(initialCustomer?.firstName || '')
   const [surname, setSurname] = useState(initialCustomer?.surname || '')
   const [mobile, setMobile] = useState(normalizeMobile(initialCustomer?.mobile || ''))
@@ -40,8 +44,10 @@ export default function Booking() {
     const existingCustomer = customers.find(customer => normalizeMobile(customer.mobile) === cleanMobile)
     const cleanSlip = slipNumber.trim()
     if (!cleanSlip) return setError('Slip number is required.')
-    if (orders.some(order => order.slipNumber.trim().toLowerCase() === cleanSlip.toLowerCase()
-      || order.manualSlipNumber?.trim().toLowerCase() === cleanSlip.toLowerCase())) {
+    const slipAlreadyUsed = orders.some(order => order.slipNumber.trim().toLowerCase() === cleanSlip.toLowerCase()
+      || order.manualSlipNumber?.trim().toLowerCase() === cleanSlip.toLowerCase())
+    if (reuseSlipNumber && !slipAlreadyUsed) return setError('Enter a slip number from an existing booking to reuse it.')
+    if (!reuseSlipNumber && slipAlreadyUsed) {
       return setError('That slip number is already in use.')
     }
     if (!firstName.trim() || !surname.trim()) return setError('First name and surname are required.')
@@ -87,6 +93,9 @@ export default function Booking() {
           <label>Surname <b>*</b><input value={surname} onChange={event => setSurname(event.target.value)} maxLength={100} required autoComplete="family-name" placeholder="Surname" /></label>
           <label>Mobile Number <b>*</b><input inputMode="numeric" value={mobile} onChange={event => setMobile(normalizeMobile(event.target.value))} maxLength={10} required autoComplete="tel-national" placeholder="10 digit mobile number" /></label>
         </div>
+        <label className="slip-reuse-option"><input type="checkbox" checked={reuseSlipNumber} onChange={event => setReuseSlipNumber(event.target.checked)} />
+          <span><strong>Reuse an existing slip number</strong><small>Use this when the customer wants another booking under the same slip number.</small></span>
+        </label>
       </section>
       <section className="booking-section">
         <div className="section-heading"><span>2</span><div><h3>Garments</h3><p>Select everything the customer wants stitched.</p></div></div>

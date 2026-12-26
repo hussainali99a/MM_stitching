@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Customer, Order, ShopSettings } from '../types'
+import type { Customer, Order, OrderStatus, ShopSettings } from '../types'
 import { useAuth } from './authContext'
 import { AppContext, defaultSettings } from './appContext'
 import {
@@ -8,6 +8,7 @@ import {
   getActiveMembership,
   loadBusinessData,
   updateCustomer as updateCustomerRecord,
+  updateBookingStatus as updateBookingStatusRecord,
   type BookingInput,
   type BusinessData,
   type CustomerUpdate,
@@ -83,10 +84,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await reload()
   }, [shopId, reload])
 
+  const updateBookingStatus = useCallback(async (bookingId: string, status: OrderStatus) => {
+    if (!shopId) throw new Error('No active shop is available for this account.')
+    await updateBookingStatusRecord(shopId, bookingId, status)
+    await reload()
+  }, [shopId, reload])
+
   const value = useMemo(() => ({
     customers, orders, settings, shopId, shopRole, loading, error, refreshVersion,
-    reload, saveBooking, updateCustomer,
-  }), [customers, orders, settings, shopId, shopRole, loading, error, refreshVersion, reload, saveBooking, updateCustomer])
+    reload, saveBooking, updateCustomer, updateBookingStatus,
+  }), [customers, orders, settings, shopId, shopRole, loading, error, refreshVersion, reload, saveBooking, updateCustomer, updateBookingStatus])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }

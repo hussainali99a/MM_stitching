@@ -187,6 +187,18 @@ export async function updateCustomer(shopId: string, customerId: string, changes
   if (!data) throw new Error('Customer update did not affect a record.')
 }
 
+export async function updateBookingStatus(shopId: string, bookingId: string, status: OrderStatus): Promise<void> {
+  const { data, error } = await getSupabaseClient()
+    .from('bookings')
+    .update({ status })
+    .eq('shop_id', shopId)
+    .eq('id', bookingId)
+    .select('id')
+    .single()
+  throwOnError(error)
+  if (!data) throw new Error('Booking status was not updated.')
+}
+
 export async function createBooking(shopId: string, input: BookingInput): Promise<string> {
   const params = {
     p_shop_id: shopId,
