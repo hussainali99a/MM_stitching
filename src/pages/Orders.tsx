@@ -2,7 +2,7 @@ import { baseRate, customizationLines } from '../utils/customizationCharges'
 import { createWhatsAppReceipt, createWhatsAppUrl } from '../utils/whatsapp'
 import { getSupabaseClient } from '../lib/supabase'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Search, Eye, MessageCircle, CalendarDays, IndianRupee, Printer, X } from 'lucide-react'
+import { Search, Eye, MessageCircle, CalendarDays, IndianRupee, Printer, Pencil, Save, X } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useApp } from '../context/appContext'
 import { cuttingDateForDelivery, formatDate, formatDateTime, kolkataToday } from '../utils/dates'
@@ -78,14 +78,18 @@ function createdAtLabel(timestamp: string, bookingDate: string): string {
 }
 
 export default function Orders() {
-  const { customers, orders, settings, shopId, refreshVersion, updateOrder, recordPayment } = useApp()
+  const { customers, orders, settings, shopId, refreshVersion, updateOrder, updateOrderMeasurements, recordPayment } = useApp()
   const location = useLocation()
   const navigate = useNavigate()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState(params.get('slip') || '')
   const [status, setStatus] = useState('Active')
   const [deliveryDate, setDeliveryDate] = useState('')
   const [preview, setPreview] = useState('')
+  const [measurementOrderId, setMeasurementOrderId] = useState('')
+  const [measurementDraft, setMeasurementDraft] = useState<Order['garments']>([])
+  const [measurementSaving, setMeasurementSaving] = useState(false)
+  const [measurementError, setMeasurementError] = useState('')
   const [whatsappOrderId, setWhatsappOrderId] = useState('')
   const [saveError, setSaveError] = useState('')
   const [orderSaveStates, setOrderSaveStates] = useState<Record<string, 'saving' | 'saved'>>({})
@@ -102,6 +106,7 @@ export default function Orders() {
       : ''
   )
   const paymentIdempotencyKey = useRef<string | null>(null)
+  const autoOpenedMeasurementOrderId = useRef('')
   const customersById = useMemo(
     () => new Map(customers.map(customer => [customer.id, customer])),
     [customers]
@@ -125,6 +130,53 @@ export default function Orders() {
       showToast(message, 'error')
     }
   }
+
+  function editOrderMeasurements(order: Order) {
+    setMeasurementDraft(order.garments.map(garment => ({ ...garment, fields: garment.fields.map(field => ({ ...field })) })))
+    setMeasurementOrderId(order.id)
+    setMeasurementError('')
+  }
+
+  function closeOrderMeasurements() {
+    setMeasurementOrderId('')
+    setMeasurementError('')
+    if (params.has('editMeasurements')) {
+      const nextParams = new URLSearchParams(params)
+      nextParams.delete('editMeasurements')
+      setParams(nextParams, { replace: true })
+    }
+  }
+
+  async function saveOrderMeasurements() {
+    if (!measurementOrderId) return
+    setMeasurementSaving(true)
+    setMeasurementError('')
+    try {
+      await updateOrderMeasurements(measurementOrderId, measurementDraft)
+      closeOrderMeasurements()
+      showToast('Existing order measurements updated.')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Measurements could not be updated.'
+      setMeasurementError(message)
+      showToast(message, 'error')
+    } finally {
+      setMeasurementSaving(false)
+    }
+  }
+
+  useEffect(() => {
+    const requestedOrderId = params.get('editMeasurements')
+    if (!requestedOrderId) {
+      autoOpenedMeasurementOrderId.current = ''
+      return
+    }
+    if (requestedOrderId === autoOpenedMeasurementOrderId.current || measurementOrderId) return
+    const requestedOrder = orders.find(order => order.id === requestedOrderId)
+    if (requestedOrder) {
+      autoOpenedMeasurementOrderId.current = requestedOrderId
+      editOrderMeasurements(requestedOrder)
+    }
+  }, [params, orders, measurementOrderId])
 
   const whatsappOrder = orders.find(
     order => order.id === whatsappOrderId
@@ -312,7 +364,7 @@ export default function Orders() {
   onClick={() => setWhatsappOrderId(order.id)}
 >
   <MessageCircle size={16} />
-</button>{order.payment.balance > 0 && <button className="icon-button" title="Record payment" onClick={() => openPayment(order.id)}><IndianRupee size={16} /></button>}<button className="icon-button" title="Print receipt" onClick={() => setReceiptOrderId(order.id)}><Printer size={16} /></button></div></td></tr>
+</button><button className="icon-button" title="Edit order measurements" aria-label="Edit order measurements" onClick={() => editOrderMeasurements(order)}><Pencil size={16} /></button>{order.payment.balance > 0 && <button className="icon-button" title="Record payment" onClick={() => openPayment(order.id)}><IndianRupee size={16} /></button>}<button className="icon-button" title="Print receipt" onClick={() => setReceiptOrderId(order.id)}><Printer size={16} /></button></div></td></tr>
         })}</tbody></table></div>
         <div style={{
           display: 'flex',
@@ -347,6 +399,7 @@ export default function Orders() {
         {pageError && <div className="alert error" role="alert">{pageError}</div>}
         {!loadingPage && !pageError && total === 0 && <div className="empty-state"><Search size={28} /><h3>No orders found</h3></div>}
       </section>
+      {measurementOrderId && <div className="modal-backdrop" onClick={() => !measurementSaving && closeOrderMeasurements()}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="edit-order-measurements-title" onClick={event => event.stopPropagation()}><div className="modal-header"><div><span className="eyebrow">Existing order</span><h3 id="edit-order-measurements-title">Edit measurements</h3></div><button type="button" className="icon-button" onClick={event => { event.preventDefault(); event.stopPropagation(); closeOrderMeasurements() }} aria-label="Close measurements"><X size={18} /></button></div>{measurementError && <div className="alert error" role="alert">{measurementError}</div>}<div className="order-measurement-editor">{measurementDraft.map((garment, garmentIndex) => <section key={garment.id}><h4>{garment.name}</h4><div className="measurement-fields">{garment.fields.map((field, fieldIndex) => <label key={field.key}>{field.label}<div className="unit-input"><input type="number" min="0" step="0.25" value={field.value} onChange={event => { const value = event.target.value; setMeasurementDraft(current => current.map((item, index) => index === garmentIndex ? { ...item, fields: item.fields.map((entry, innerIndex) => innerIndex === fieldIndex ? { ...entry, value: value === '' ? '' : Number(value) } : entry) } : item)) }} /></div></label>)}</div></section>)}</div><div className="modal-actions"><button type="button" className="secondary" onClick={closeOrderMeasurements} disabled={measurementSaving}>Cancel</button><button type="button" className="primary" onClick={() => void saveOrderMeasurements()} disabled={measurementSaving}><Save size={16} />{measurementSaving ? 'Saving?' : 'Save order measurements'}</button></div></section></div>}
       {preview && <div className="modal-backdrop" onClick={() => setPreview('')}><div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}><div className="modal-header"><h3>Order Details</h3><button className="icon-button" onClick={() => setPreview('')}>×</button></div><pre>{preview}</pre><div className="modal-actions"><button className="secondary" onClick={() => setPreview('')}>Close</button></div></div></div>}
       {whatsappOrder && (
         <div

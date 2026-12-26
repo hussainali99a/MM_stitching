@@ -312,11 +312,11 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
       .order('id', { ascending: true })
       .range(from, to))),
     fetchAllRows((from, to) => supabase.from('booking_items')
-      .select('id, booking_id, garment_type_id, garment_name, quantity, unit_price, measurement_mode, measurement_unit, fitting, instructions, button_option, cutting_status, cutting_scheduled')
+      .select('id, booking_id, garment_type_id, garment_name, quantity, unit_price, measurement_mode, measurement_unit, measurement_override, fitting, instructions, button_option, cutting_status, cutting_scheduled')
       .eq('shop_id', shopId)
       .order('id', { ascending: true })
       .range(from, to)).catch(() => fetchAllRows((from, to) => supabase.from('booking_items')
-      .select('id, booking_id, garment_type_id, garment_name, quantity, unit_price, measurement_mode, measurement_unit, fitting, instructions, button_option, cutting_status')
+      .select('id, booking_id, garment_type_id, garment_name, quantity, unit_price, measurement_mode, measurement_unit, measurement_override, fitting, instructions, button_option, cutting_status')
       .eq('shop_id', shopId)
       .order('id', { ascending: true })
       .range(from, to))),
@@ -401,7 +401,7 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
       charge: Number(item.unit_price),
       mode: enumValue(item.measurement_mode, ['Normal', 'Sample'] as const, 'measurement mode'),
       unit: enumValue(item.measurement_unit, ['Inches', 'Centimeters'] as const, 'measurement unit'),
-      fields: parseMeasurementFields(snapshot?.snapshot),
+      fields: parseMeasurementFields(item.measurement_override ?? snapshot?.snapshot),
       fitting: enumValue(item.fitting, ['Slim Fit', 'Medium Fit', 'Loose Fit'] as const, 'fitting'),
       instructions: item.instructions,
       buttonOption: item.button_option
@@ -740,6 +740,29 @@ export async function updateBooking(
     .single()
   throwOnError(result.error)
   if (!result.data) throw new Error('Booking update did not affect a record.')
+}
+
+export async function updateOrderMeasurements(
+  shopId: string,
+  bookingId: string,
+  garments: OrderGarment[],
+): Promise<void> {
+  for (const garment of garments) {
+    const { data, error } = await getSupabaseClient()
+      .from('booking_items')
+      .update({
+        measurement_mode: garment.mode,
+        measurement_unit: garment.unit,
+        measurement_override: serializeMeasurementFields(garment.fields),
+      })
+      .eq('shop_id', shopId)
+      .eq('booking_id', bookingId)
+      .eq('id', garment.id)
+      .select('id')
+      .single()
+    throwOnError(error)
+    if (!data) throw new Error(`Measurements for ${garment.name} could not be updated.`)
+  }
 }
 
 export async function updateCuttingSchedule(

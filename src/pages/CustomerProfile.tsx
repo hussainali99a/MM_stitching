@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Eye, Pencil, Plus, RotateCcw, Save, X } from 'lucide-react'
+import { ArrowLeft, Eye, Pencil, Plus, Save, X } from 'lucide-react'
 import { useApp } from '../context/appContext'
 import { formatDate } from '../utils/dates'
 import type { CustomerUpdate } from '../services/businessData'
@@ -70,7 +70,7 @@ export default function CustomerProfile() {
       <section className="panel">
         <div className="panel-header"><div><span className="eyebrow">History</span><h3>Previous Orders</h3></div></div>
         <div className="table-wrap"><table><thead><tr><th>Slip / Bill</th><th>Garments</th><th>Booking</th><th>Delivery</th><th>Fitting</th><th>Instructions</th><th>Actions</th></tr></thead><tbody>
-          {customerOrders.map((order) => <tr key={order.id}><td><strong>{order.slipNumber}</strong><span className="cell-sub">Bill {order.billBookNumber || '—'}</span></td><td>{order.garments.map((garment) => garment.name).join(', ')}</td><td>{formatDate(order.bookingDate)}</td><td>{formatDate(order.deliveryDate)}</td><td>{order.garments.map((garment) => garment.fitting).join(', ')}</td><td>{order.garments.map((garment) => garment.instructions || '—').join('; ')}</td><td><div className="action-buttons"><button className="icon-button" title="View previous order" onClick={() => navigate(`/orders?slip=${encodeURIComponent(order.slipNumber)}`)}><Eye size={16} /></button><button className="text-button" onClick={() => navigate(`/booking?customer=${currentCustomer.id}&reuse=1&order=${order.id}`)}><RotateCcw size={14} />Reuse Measurements</button></div></td></tr>)}
+          {customerOrders.map((order) => <tr key={order.id}><td><strong>{order.slipNumber}</strong><span className="cell-sub">Bill {order.billBookNumber || '—'}</span></td><td>{order.garments.map((garment) => garment.name).join(', ')}</td><td>{formatDate(order.bookingDate)}</td><td>{formatDate(order.deliveryDate)}</td><td>{order.garments.map((garment) => garment.fitting).join(', ')}</td><td>{order.garments.map((garment) => garment.instructions || '—').join('; ')}</td><td><div className="action-buttons"><button className="icon-button" title="View previous order" onClick={() => navigate(`/orders?slip=${encodeURIComponent(order.slipNumber)}`)}><Eye size={16} /></button><button className="text-button" onClick={() => navigate(`/orders?editMeasurements=${order.id}`)}><Pencil size={14} />Edit Measurements</button></div></td></tr>)}
         </tbody></table></div>
         {customerOrders.length === 0 && <div className="empty-inline">No bookings for this customer yet.</div>}
       </section>

@@ -12,6 +12,7 @@ import {
   saveMeasurementSet,
   saveShopSettings as saveShopSettingsRecord,
   updateBooking as updateBookingRecord,
+  updateOrderMeasurements as updateOrderMeasurementsRecord,
   updateCustomer as updateCustomerRecord,
   updateCuttingSchedule as updateCuttingScheduleRecord,
   updateCuttingStatus as updateCuttingStatusRecord,
@@ -154,6 +155,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })
   }, [shopId])
 
+  const updateOrderMeasurements = useCallback(async (orderId: string, garments: OrderGarment[]) => {
+    if (!shopId) throw new Error('No active shop is available for this account.')
+    await updateOrderMeasurementsRecord(shopId, orderId, garments)
+    setBusinessData(current => {
+      if (!current || current.shopId !== shopId) return current
+      return {
+        ...current,
+        orders: current.orders.map(order => order.id === orderId ? { ...order, garments } : order),
+      }
+    })
+  }, [shopId])
+
   const updateCuttingSchedule = useCallback(async (
     orderId: string,
     scheduled: boolean,
@@ -238,13 +251,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     updateCustomer,
     recordPayment,
     updateOrder,
+    updateOrderMeasurements,
     updateCuttingSchedule,
     updateCuttingStatus,
     saveShopSettings,
   }), [
     customers, orders, measurementVersions, settings, shopId, shopRole, loading, error,
     refreshVersion, reload,
-    saveBooking, saveMeasurements, updateCustomer, recordPayment, updateOrder, updateCuttingSchedule, updateCuttingStatus,
+    saveBooking, saveMeasurements, updateCustomer, recordPayment, updateOrder, updateOrderMeasurements, updateCuttingSchedule, updateCuttingStatus,
     saveShopSettings,
   ])
 

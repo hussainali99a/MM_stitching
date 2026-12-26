@@ -71,6 +71,7 @@ export type Database = {
           instructions: string
           measurement_mode: string
           measurement_unit: string
+          measurement_override: Json | null
           quantity: number
           shop_id: string
           subtotal: number | null
@@ -92,6 +93,7 @@ export type Database = {
           instructions?: string
           measurement_mode: string
           measurement_unit: string
+          measurement_override?: Json | null
           quantity: number
           shop_id: string
           subtotal?: never
@@ -112,6 +114,7 @@ export type Database = {
           instructions?: string
           measurement_mode?: string
           measurement_unit?: string
+          measurement_override?: Json | null
           quantity?: number
           shop_id?: string
           subtotal?: never

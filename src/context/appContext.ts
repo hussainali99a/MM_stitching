@@ -19,6 +19,7 @@ export interface AppContextValue {
   updateCustomer: (customerId: string, changes: CustomerUpdate) => Promise<void>
   recordPayment: (invoiceId: string, amount: number, method: string, reference: string, idempotencyKey: string) => Promise<void>
   updateOrder: (orderId: string, changes: Partial<Pick<Order, 'status' | 'deliveryDate' | 'trialDate' | 'cuttingDate'>>) => Promise<void>
+  updateOrderMeasurements: (orderId: string, garments: OrderGarment[]) => Promise<void>
   updateCuttingStatus: (orderId: string, garmentId: string, status: OrderGarment['cuttingStatus']) => Promise<void>
   updateCuttingSchedule: (orderId: string, scheduled: boolean, cuttingDate: string) => Promise<void>
   saveShopSettings: (settings: ShopSettings) => Promise<void>

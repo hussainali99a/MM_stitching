@@ -892,3 +892,4 @@ b {
 :root[data-theme="dark"] .history-customer-name{color:var(--text-primary)}
 :root[data-theme="dark"] .mini-fields div{border-color:var(--border);background:#111827}
 :root[data-theme="dark"] .mini-fields div:hover{border-color:#806a43;background:#1b2636}
+.order-bill-charge-inputs{display:flex;flex-direction:column;gap:8px;margin-top:10px;max-width:220px}.order-bill-charge-inputs>label{display:flex;flex-direction:column;gap:4px;color:#788191;font-size:11px;font-weight:700}.order-bill-charge-inputs .order-bill-price{width:100%}
