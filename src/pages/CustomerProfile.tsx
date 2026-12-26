@@ -19,11 +19,12 @@ export default function CustomerProfile() {
 
   if (!customer) return <div className="page"><div className="empty-state"><h3>Customer not found</h3><button className="secondary" onClick={() => navigate('/customers')}>Back to customers</button></div></div>
 
+  const currentCustomer = customer
   const customerOrders = orders.filter(order => order.customerId === customer.id)
     .sort((a, b) => b.bookingDate.localeCompare(a.bookingDate))
 
   function startEditing() {
-    setForm({ firstName: customer.firstName, surname: customer.surname, mobile: customer.mobile.replace(/\D/g, '').slice(0, 10) })
+    setForm({ firstName: currentCustomer.firstName, surname: currentCustomer.surname, mobile: currentCustomer.mobile.replace(/\D/g, '').slice(0, 10) })
     setError('')
     setEditing(true)
   }
@@ -36,7 +37,7 @@ export default function CustomerProfile() {
     setSaving(true)
     setError('')
     try {
-      await updateCustomer(customer.id, { ...form, mobile: normalizedMobile })
+      await updateCustomer(currentCustomer.id, { ...form, mobile: normalizedMobile })
       setEditing(false)
       showToast('Customer details updated.')
     } catch (saveError) {
