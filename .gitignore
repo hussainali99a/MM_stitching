@@ -31,3 +31,8 @@ dist-ssr
 
 .gradle/
 **/.gradle/
+
+
+# Gradle build/cache files
+.gradle/
+**/.gradle/

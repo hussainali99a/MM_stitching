@@ -24,7 +24,7 @@ export function useGarmentCategories() {
         const { data, error } = await getSupabaseClient()
           .from('garment_categories')
           .select(
-            'garment_type_id,name,default_charge,measurement_fields'
+            'garment_type_id,name'
           )
           .eq('shop_id', shopId!)
           .eq('is_active', true)
@@ -35,13 +35,6 @@ export function useGarmentCategories() {
         const categories: GarmentType[] = (data ?? []).map(row => ({
           id: row.garment_type_id,
           name: row.name,
-          charge: Number(row.default_charge),
-          fields: Array.isArray(row.measurement_fields)
-            ? row.measurement_fields.filter(
-                (field): field is string =>
-                  typeof field === 'string'
-              )
-            : [],
         }))
 
         if (!cancelled) setGarments(categories)

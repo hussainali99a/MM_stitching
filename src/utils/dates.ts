@@ -15,9 +15,6 @@ export function addDays(date: string, days: number): string {
   return result.toISOString().slice(0, 10)
 }
 
-export function cuttingDateForDelivery(deliveryDate: string, daysBeforeDelivery = 3): string {
-  return addDays(deliveryDate, -Math.max(0, daysBeforeDelivery))
-}
 
 export function formatDate(date: string): string {
   if (!date) return '—'
