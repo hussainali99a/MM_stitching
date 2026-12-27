@@ -12,33 +12,71 @@ export function createWhatsAppBookingMessage(
   order: Pick<Order, 'manualSlipNumber' | 'slipNumber' | 'garments'> | undefined,
   shop: { shopName: string; contact: string; address: string },
 ): string {
-  const shopName = shop.shopName.trim() || 'MM Stitching Art'
+  // Keep this argument for the existing callers. This customer receipt has
+  // fixed business information, independent of editable shop settings.
+  void shop
+
   const customerName = `${customer.firstName} ${customer.surname}`.trim()
-  const garments = order?.garments.map(garment =>
-    garment.quantity > 1 ? `- ${garment.name} x ${garment.quantity}` : `- ${garment.name}`
-  ) ?? []
-  const lines = [
-    `*${shopName.toUpperCase()}*`,
-    '*BOOKING CONFIRMATION*',
-    '',
-    `Dear ${customerName || 'Customer'},`,
-    'Your stitching booking is confirmed. Please find the details below:',
-    '',
-    '*BOOKING DETAILS*',
-    `Customer: ${customerName || 'Not provided'}`,
-    ...(order ? [`Slip No.: ${order.manualSlipNumber?.trim() || order.slipNumber}`] : []),
-    `Mobile: ${customer.mobile || 'Not provided'}`,
-    '',
-    '*GARMENTS*',
-    ...(garments.length ? garments : ['To be confirmed']),
-  ]
-  if (shop.contact.trim() || shop.address.trim()) {
-    lines.push('', '*CONTACT & ADDRESS*')
-    if (shop.contact.trim()) lines.push(`Phone: ${shop.contact.trim()}`)
-    if (shop.address.trim()) lines.push(`Address: ${shop.address.trim()}`)
+  const slipNumber = order?.manualSlipNumber?.trim() || order?.slipNumber || ''
+  const garmentsByName = new Map<string, number>()
+
+  for (const garment of order?.garments ?? []) {
+    const name = garment.name.trim()
+    if (!name || garment.quantity <= 0) continue
+    garmentsByName.set(name, (garmentsByName.get(name) ?? 0) + garment.quantity)
   }
-  lines.push('', 'We look forward to serving you.', shopName)
-  return lines.join('\n')
+
+  const garments = [...garmentsByName.entries()]
+    .map(([name, quantity]) => `${name} ${quantity}`)
+    .join(', ')
+
+  return [
+    '✨ **MM STITCHING ART** ✨',
+    "*Men's Clothing & Tailoring*",
+    '',
+    "**All Types of Men's Clothes Made Here**",
+    '',
+    'Stitching • Embroidery • Makkhi Work',
+    '',
+    '━━━━━━━━━━━━━━',
+    '',
+    '🧾 **CUSTOMER RECEIPT**',
+    '',
+    `Name: ${customerName}`,
+    `Slip No.: ${slipNumber}`,
+    `Mobile No.: ${customer.mobile.trim()}`,
+    '',
+    `Costumer cloths - ${garments}`,
+    '',
+    '━━━━━━━━━━━━━━',
+    '',
+    '✂️ **WHAT WE MAKE**',
+    '',
+    "We Stitch All Types of Men's Clothes, Just the Way You Like!",
+    '',
+    '• kurta,kali kurta, saya, trouser, pant, shirt, Safari suit, phatani suit, sherwani, jodhpuri,2&3 piece suiting and much more',
+    '',
+    '**Your Choice, Your Design, Our Stitching!**',
+    '',
+    '━━━━━━━━━━━━━━',
+    '',
+    '📞 **CONTACT US**',
+    '',
+    'Abool Hasan: 7000823507',
+    'Murtaza Hasan: 9399152892',
+    '',
+    '📍 **VISIT US**',
+    '',
+    'Shop No. 3, Jumerati Road, Ali Ganj, Bhopal.',
+    '',
+    '━━━━━━━━━━━━━━',
+    '',
+    '❤️ **Thank You for Choosing Us and Trusting Us!**',
+    '',
+    '*We Look Forward to Serving You Again.*',
+    '',
+    '**MM STITCHING ART**',
+  ].join('\n')
 }
 
 export function createWhatsAppUrl(mobile: string, message: string): string | null {
