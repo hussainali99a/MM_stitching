@@ -32,13 +32,22 @@ export interface BusinessData {
   role: ShopRole
 }
 
-function throwOnError(error: { message: string; code?: string; hint?: string } | null) {
+function throwOnError(error: { message: string; code?: string; hint?: string; details?: string } | null) {
   if (!error) return
   console.error('[Supabase] Business operation failed', { code: error.code, message: error.message, hint: error.hint })
   if (/does not exist|schema cache/i.test(error.message)) {
     throw new Error('The database is missing a required update. Please contact the shop administrator.')
   }
-  if (error.code === '23505') throw new Error('A customer or booking with these details already exists. Check the existing records before retrying.')
+  if (error.code === '23505') {
+    const databaseError = `${error.message} ${error.details ?? ''} ${error.hint ?? ''}`.toLowerCase()
+    if (databaseError.includes('manual_slip') || databaseError.includes('order slip number is already used')) {
+      throw new Error('This slip number is already assigned. To add another booking under the same slip, apply the latest database migrations and retry. If the customer is new, choose a different slip number.')
+    }
+    if (databaseError.includes('customers_shop_mobile') || databaseError.includes('mobile')) {
+      throw new Error('This mobile number already belongs to a customer. Refresh the page and start the booking from that customer’s profile.')
+    }
+    throw new Error('A duplicate record was rejected by the database. Refresh the page and check the customer, slip number, and booking before retrying.')
+  }
   if (error.code === '23503') throw new Error('A selected customer or related record is no longer available. Refresh the page and try again.')
   if (error.code === '42501') throw new Error('You do not have permission to perform this operation. Sign in again or contact the shop administrator.')
   throw new Error('The request could not be completed. Please try again; if the problem continues, contact the shop administrator.')
@@ -230,12 +239,7 @@ export async function createBooking(shopId: string, input: BookingInput): Promis
     p_advance_amount: 0,
     p_idempotency_key: input.idempotencyKey,
   }
-  let response = await getSupabaseClient().rpc('create_booking_with_customer', params as never)
-  if (response.error && /could not find the function|function .* does not exist|schema cache/i.test(response.error.message)) {
-    const legacyParams = { ...params } as Record<string, unknown>
-    delete legacyParams.p_manual_slip_number
-    response = await getSupabaseClient().rpc('create_booking_with_customer', legacyParams as never)
-  }
+  const response = await getSupabaseClient().rpc('create_booking_with_customer', params as never)
   throwOnError(response.error)
   const booking = response.data?.[0]
   if (!booking) throw new Error('Booking was not returned by the database.')
