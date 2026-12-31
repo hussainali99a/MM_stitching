@@ -27,6 +27,8 @@ export default function Booking() {
   const [surname, setSurname] = useState(initialCustomer?.surname || '')
   const [mobile, setMobile] = useState(normalizeMobile(initialCustomer?.mobile || ''))
   const [selectedGarments, setSelectedGarments] = useState<string[]>([])
+  const [garmentDescriptions, setGarmentDescriptions] = useState<Record<string, string>>({})
+  const [overallDescription, setOverallDescription] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
@@ -63,14 +65,14 @@ export default function Booking() {
         const garment = garments.find(item => item.id === id)!
         return {
           id: crypto.randomUUID(), garmentTypeId: garment.id, name: garment.name,
-          quantity: 1,
+          quantity: 1, instructions: garmentDescriptions[id]?.trim() ?? '',
         }
       })
       await saveBooking({
         customerId: existingCustomer?.id || '', firstName: firstName.trim(), surname: surname.trim(), mobile: cleanMobile,
         bookingDate: kolkataToday(), deliveryDate: addDays(kolkataToday(), settings.defaultDeliveryDays),
         manualSlipNumber: cleanSlip, measurementUnit: settings.measurementUnit,
-        garments: orderGarments, idempotencyKey: crypto.randomUUID(),
+        garments: orderGarments, description: overallDescription.trim(), idempotencyKey: crypto.randomUUID(),
       })
       showToast(`Booking ${cleanSlip} saved for ${firstName.trim()} ${surname.trim()}.`)
       navigate('/customers', { replace: true })
@@ -110,6 +112,13 @@ export default function Booking() {
             <strong>{garment.name}</strong>
           </button>
         })}</div>
+        {!!selectedGarments.length && <div className="garment-notes">
+          {garments.filter(garment => selectedGarments.includes(garment.id)).map(garment => <label key={garment.id}>
+            <span>{garment.name} description <small>(optional)</small></span>
+            <textarea rows={2} maxLength={1000} value={garmentDescriptions[garment.id] ?? ''} onChange={event => setGarmentDescriptions(current => ({ ...current, [garment.id]: event.target.value }))} placeholder={`Any special details for ${garment.name}?`} />
+          </label>)}
+        </div>}
+        <label className="booking-description"><span>Overall booking description <small>(optional)</small></span><textarea rows={3} maxLength={2000} value={overallDescription} onChange={event => setOverallDescription(event.target.value)} placeholder="Add any instructions that apply to the whole booking." /></label>
       </section>
       <div className="booking-actions"><button type="button" className="secondary" onClick={() => navigate('/customers')}>Cancel</button><button type="submit" className="primary" disabled={submitting || garmentsLoading || !garments.length}><Save size={17} />{submitting ? 'Saving…' : 'Save Booking'}<ArrowRight size={16} /></button></div>
     </form>

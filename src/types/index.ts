@@ -15,6 +15,7 @@ export interface OrderGarment {
   garmentTypeId: string
   name: string
   quantity: number
+  instructions?: string
 }
 
 export interface Order {
@@ -27,6 +28,7 @@ export interface Order {
   deliveryDate: string
   status: OrderStatus
   garments: OrderGarment[]
+  description?: string
 }
 
 export interface GarmentType {

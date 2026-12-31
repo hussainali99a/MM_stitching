@@ -21,6 +21,7 @@ export interface BookingInput extends CustomerUpdate {
   manualSlipNumber: string
   measurementUnit: ShopSettings['measurementUnit']
   garments: OrderGarment[]
+  description: string
   idempotencyKey: string
 }
 
@@ -111,14 +112,14 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
       .eq('shop_id', shopId).not('customer_id', 'is', null)
       .order('created_at', { ascending: false }).range(from, to)).catch(() => []),
     fetchAllRows((from, to) => supabase.from('bookings')
-      .select('id, slip_number, manual_slip_number, customer_id, created_at, booking_date, delivery_date, status')
+      .select('id, slip_number, manual_slip_number, customer_id, created_at, booking_date, delivery_date, status, notes')
       .eq('shop_id', shopId).order('booking_date', { ascending: false })
       .order('id', { ascending: true }).range(from, to)).catch(() => fetchAllRows((from, to) => supabase.from('bookings')
       .select('id, slip_number, customer_id, created_at, booking_date, delivery_date, status')
       .eq('shop_id', shopId).order('booking_date', { ascending: false })
       .order('id', { ascending: true }).range(from, to))),
     fetchAllRows((from, to) => supabase.from('booking_items')
-      .select('id, booking_id, garment_type_id, garment_name, quantity')
+      .select('id, booking_id, garment_type_id, garment_name, quantity, instructions')
       .eq('shop_id', shopId).order('id', { ascending: true }).range(from, to)),
     supabase.from('shops').select('name, contact, address').eq('id', shopId).single(),
     supabase.from('shop_settings').select('default_delivery_days, measurement_unit').eq('shop_id', shopId).single(),
@@ -149,6 +150,7 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
       garmentTypeId: item.garment_type_id,
       name: item.garment_name,
       quantity: item.quantity,
+      instructions: item.instructions,
     })
     itemsByBooking.set(item.booking_id, garments)
   }
@@ -165,6 +167,7 @@ export async function loadBusinessData(shopId: string, role: ShopRole): Promise<
       deliveryDate: booking.delivery_date,
       status: enumValue(booking.status, ['Pending', 'In Progress', 'Ready', 'Delivered', 'Cancelled'] as const, 'booking status') as OrderStatus,
       garments: itemsByBooking.get(booking.id) ?? [],
+      description: (booking as { notes?: string | null }).notes ?? '',
     }
   })
 
@@ -212,7 +215,7 @@ export async function updateBookingGarments(shopId: string, bookingId: string, g
   const { error } = await getSupabaseClient().rpc('update_booking_garments' as never, {
     p_shop_id: shopId,
     p_booking_id: bookingId,
-    p_items: garments.map(({ id, garmentTypeId, name, quantity }) => ({ id, garment_type_id: garmentTypeId, garment_name: name, quantity })),
+    p_items: garments.map(({ id, garmentTypeId, name, quantity, instructions }) => ({ id, garment_type_id: garmentTypeId, garment_name: name, quantity, instructions: instructions ?? '' })),
   } as never)
   throwOnError(error)
 }
@@ -234,11 +237,11 @@ export async function createBooking(shopId: string, input: BookingInput): Promis
       garment_type_id: garment.garmentTypeId,
       garment_name: garment.name,
       quantity: garment.quantity,
+      instructions: garment.instructions ?? '',
       unit_price: 0,
       measurement_mode: 'Normal',
       measurement_unit: input.measurementUnit,
       fitting: 'Medium Fit',
-      instructions: '',
       button_option: null,
       measurement_version_id: null,
       measurements: [],
@@ -252,5 +255,11 @@ export async function createBooking(shopId: string, input: BookingInput): Promis
   throwOnError(response.error)
   const booking = response.data?.[0]
   if (!booking) throw new Error('Booking was not returned by the database.')
+  const { error: notesError } = await getSupabaseClient()
+    .from('bookings')
+    .update({ notes: input.description.trim() || null })
+    .eq('shop_id', shopId)
+    .eq('id', booking.booking_id)
+  throwOnError(notesError)
   return `MM-${booking.slip_number}`
 }
