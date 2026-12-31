@@ -208,6 +208,15 @@ export async function updateBookingStatus(shopId: string, bookingId: string, sta
   if (!data) throw new Error('Booking status was not updated.')
 }
 
+export async function updateBookingGarments(shopId: string, bookingId: string, garments: OrderGarment[]): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('update_booking_garments' as never, {
+    p_shop_id: shopId,
+    p_booking_id: bookingId,
+    p_items: garments.map(({ id, garmentTypeId, name, quantity }) => ({ id, garment_type_id: garmentTypeId, garment_name: name, quantity })),
+  } as never)
+  throwOnError(error)
+}
+
 export async function createBooking(shopId: string, input: BookingInput): Promise<string> {
   const params = {
     p_shop_id: shopId,
