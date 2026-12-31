@@ -22,7 +22,7 @@ export default function Booking() {
     ? [...orders].filter(order => order.customerId === initialCustomer.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
     : undefined
   const [slipNumber, setSlipNumber] = useState(previousBooking?.manualSlipNumber?.trim() || previousBooking?.slipNumber || '')
-  const [reuseSlipNumber, setReuseSlipNumber] = useState(false)
+  const [reuseSlipNumber, setReuseSlipNumber] = useState(Boolean(previousBooking))
   const [firstName, setFirstName] = useState(initialCustomer?.firstName || '')
   const [surname, setSurname] = useState(initialCustomer?.surname || '')
   const [mobile, setMobile] = useState(normalizeMobile(initialCustomer?.mobile || ''))
