@@ -43,7 +43,7 @@ export default function Booking() {
     if (submitting) return
     setError('')
     const cleanMobile = normalizeMobile(mobile)
-    const existingCustomer = customers.find(customer => normalizeMobile(customer.mobile) === cleanMobile)
+    const existingCustomer = cleanMobile ? customers.find(customer => normalizeMobile(customer.mobile) === cleanMobile) : undefined
     const cleanSlip = slipNumber.trim()
     if (!cleanSlip) return setError('Slip number is required.')
     const slipAlreadyUsed = orders.some(order => order.slipNumber.trim().toLowerCase() === cleanSlip.toLowerCase()
@@ -53,7 +53,7 @@ export default function Booking() {
       return setError('That slip number is already in use.')
     }
     if (!firstName.trim() || !surname.trim()) return setError('First name and surname are required.')
-    if (!/^[6-9]\d{9}$/.test(cleanMobile)) return setError('Enter a valid 10 digit mobile number.')
+    if (cleanMobile && !/^[6-9]\d{9}$/.test(cleanMobile)) return setError('Enter a valid 10 digit mobile number, or leave it empty.')
     if (existingCustomer && `${existingCustomer.firstName} ${existingCustomer.surname}`.trim().toLowerCase() !== `${firstName} ${surname}`.trim().toLowerCase()) {
       return setError('This mobile number belongs to another customer. Check the name or use the existing customer details.')
     }
@@ -69,7 +69,7 @@ export default function Booking() {
         }
       })
       await saveBooking({
-        customerId: existingCustomer?.id || '', firstName: firstName.trim(), surname: surname.trim(), mobile: cleanMobile,
+        customerId: existingCustomer?.id || '', firstName: firstName.trim(), surname: surname.trim(), mobile: cleanMobile || null,
         bookingDate: kolkataToday(), deliveryDate: addDays(kolkataToday(), settings.defaultDeliveryDays),
         manualSlipNumber: cleanSlip, measurementUnit: settings.measurementUnit,
         garments: orderGarments, description: overallDescription.trim(), idempotencyKey: crypto.randomUUID(),
@@ -93,7 +93,7 @@ export default function Booking() {
           <label>Slip No. <b>*</b><input value={slipNumber} onChange={event => setSlipNumber(event.target.value)} maxLength={40} required autoComplete="off" placeholder="Enter slip number" /></label>
           <label>First Name <b>*</b><input value={firstName} onChange={event => setFirstName(event.target.value)} maxLength={100} required autoComplete="given-name" placeholder="First name" /></label>
           <label>Surname <b>*</b><input value={surname} onChange={event => setSurname(event.target.value)} maxLength={100} required autoComplete="family-name" placeholder="Surname" /></label>
-          <label>Mobile Number <b>*</b><input inputMode="numeric" value={mobile} onChange={event => setMobile(normalizeMobile(event.target.value))} maxLength={10} required autoComplete="tel-national" placeholder="10 digit mobile number" /></label>
+          <label>Mobile Number <small>(optional)</small><input inputMode="numeric" value={mobile} onChange={event => setMobile(normalizeMobile(event.target.value))} maxLength={10} autoComplete="tel-national" placeholder="10 digit mobile number" /></label>
         </div>
         <label className="slip-reuse-option"><input type="checkbox" checked={reuseSlipNumber} onChange={event => setReuseSlipNumber(event.target.checked)} />
           <span><strong>Reuse an existing slip number</strong><small>Use this when the customer wants another booking under the same slip number.</small></span>

@@ -1304,7 +1304,7 @@ export type Database = {
           p_idempotency_key: string
           p_is_urgent: boolean
           p_items: Json
-          p_mobile: string
+          p_mobile: string | null
           p_shop_id: string
           p_surname: string
           p_trial_date: string | null

@@ -14,7 +14,8 @@ export interface CustomerUpdate {
   mobile: string
 }
 
-export interface BookingInput extends CustomerUpdate {
+export interface BookingInput extends Omit<CustomerUpdate, 'mobile'> {
+  mobile: string | null
   customerId: string
   bookingDate: string
   deliveryDate: string
